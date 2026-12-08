@@ -12,6 +12,7 @@ import {
   configureElectronNetworkCompatibility,
   configureOrcaUserDataPathEnv,
   enableMainProcessGpuFeatures,
+  enableMockKeychainForSelfBuiltMacApp,
   installDevParentDisconnectQuit,
   installDevParentSignalQuit,
   installDevParentWatchdog,
@@ -313,6 +314,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     platform: process.platform,
     ...getMainProcessLifecycleIdentity()
   })
+  enableMockKeychainForSelfBuiltMacApp()
   // GPU fallback launches need the same disabled features.
   configureDisabledChromiumFeatures()
   configureElectronNetworkCompatibility()
