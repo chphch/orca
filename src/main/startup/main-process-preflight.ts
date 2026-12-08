@@ -17,6 +17,7 @@ import {
   installDevParentWatchdog,
   patchPackagedProcessPath
 } from './configure-process'
+import { enableMockKeychainForSelfBuiltMacApp } from './self-built-mac-keychain'
 import * as serveUpdateHandoff from '../updater/serve-update-handoff'
 import {
   installUncaughtExceptionQuitGuard,
@@ -313,6 +314,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     platform: process.platform,
     ...getMainProcessLifecycleIdentity()
   })
+  enableMockKeychainForSelfBuiltMacApp()
   // GPU fallback launches need the same disabled features.
   configureDisabledChromiumFeatures()
   configureElectronNetworkCompatibility()
