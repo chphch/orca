@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { SELF_BUILT_UPDATES_OFF } from './self-built-update-guard'
 import { isMacInstallRequested } from '../mac-install/updater-mac-install'
 import type { UpdateCheckOptions } from '../../../shared/updater/update-status-types'
 import type { ReleaseChannel } from '../../../shared/updater/release-channel'
@@ -24,7 +25,7 @@ export abstract class UpdaterMenuChecks extends UpdaterScheduling {
     ) {
       return
     }
-    if (!app.isPackaged) {
+    if (!app.isPackaged || SELF_BUILT_UPDATES_OFF) {
       this.sendStatus({ state: 'not-available', userInitiated: true })
       return
     }

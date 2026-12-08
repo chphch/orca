@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { SELF_BUILT_UPDATES_OFF } from './self-built-update-guard'
 import { isMacInstallRequested } from '../mac-install/updater-mac-install'
 import { withUpdaterSpan } from '../../observability/instrumentation'
 import {
@@ -82,7 +83,7 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
     ) {
       return false
     }
-    if (!app.isPackaged) {
+    if (!app.isPackaged || SELF_BUILT_UPDATES_OFF) {
       this.sendStatus({ state: 'not-available' })
       return false
     }
