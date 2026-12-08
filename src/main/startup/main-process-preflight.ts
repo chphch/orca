@@ -16,7 +16,8 @@ import {
   installDevParentSignalQuit,
   installDevParentWatchdog,
   patchPackagedProcessPath,
-  optOutOfHiddenPageWakeUpThrottling
+  optOutOfHiddenPageWakeUpThrottling,
+  useMockKeychainForSelfBuiltMacApp
 } from './configure-process'
 import { installServeSupervisorDisconnectQuit } from '../updater/serve-update-handoff'
 import {
@@ -316,6 +317,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     platform: process.platform,
     ...getMainProcessLifecycleIdentity()
   })
+  useMockKeychainForSelfBuiltMacApp()
   disableUnsupportedChromiumFeatures()
   // Keep unconditional because GPU-fallback launches skip feature setup.
   optOutOfHiddenPageWakeUpThrottling()
