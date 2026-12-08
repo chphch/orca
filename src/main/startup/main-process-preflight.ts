@@ -15,7 +15,8 @@ import {
   installDevParentDisconnectQuit,
   installDevParentSignalQuit,
   installDevParentWatchdog,
-  patchPackagedProcessPath
+  patchPackagedProcessPath,
+  useMockKeychainForSelfBuiltMacApp
 } from './configure-process'
 import * as serveUpdateHandoff from '../updater/serve-update-handoff'
 import {
@@ -313,6 +314,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     platform: process.platform,
     ...getMainProcessLifecycleIdentity()
   })
+  useMockKeychainForSelfBuiltMacApp()
   // GPU fallback launches need the same disabled features.
   configureDisabledChromiumFeatures()
   configureElectronNetworkCompatibility()
