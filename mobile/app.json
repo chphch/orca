@@ -90,9 +90,8 @@
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT"
       ],
-      "package": "dev.orca.app",
-      "versionCode": 38,
-      "googleServicesFile": "./google-services.json"
+      "package": "com.chphch.orca.selfhost",
+      "versionCode": 38
     },
     "plugins": [
       "expo-router",
