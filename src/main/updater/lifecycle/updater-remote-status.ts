@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { SELF_BUILT_UPDATES_OFF } from './self-built-update-guard'
 import { translateMain } from '../../i18n/main-i18n'
 import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
 import type { UpdateCheckOptions, UpdateStatus } from '../../../shared/updater/update-status-types'
@@ -20,7 +21,7 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
   }
 
   protected getRemoteServerUpdateSupport(): RemoteServerUpdateSupport {
-    if (!app.isPackaged) {
+    if (!app.isPackaged || SELF_BUILT_UPDATES_OFF) {
       return {
         installMode: this.updateInstallMode,
         automatic: false,
