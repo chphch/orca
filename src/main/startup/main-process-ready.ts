@@ -4,6 +4,7 @@ import { mainProcessState as state } from './main-process-state'
 import { markHostShuttingDown } from './quit/host-shutdown-state'
 import { quitTeardownStartGate } from './quit/quit-teardown-start-gate'
 import { releaseDesktopActivationAfter } from './serve-launch/serve-desktop-activation'
+import { SELF_BUILT_UPDATES_OFF } from '../updater/lifecycle/self-built-update-guard'
 import type { MainProcessRuntimeLaunchOptions } from './runtime-startup/main-process-runtime-launch'
 
 export async function initializeMainProcessReady(
@@ -44,7 +45,7 @@ export async function initializeMainProcessReady(
         const { isWindowsBridgeOneHopEnabled, readPreBridgeUpdateOrigin } =
           await import('../updater/windows-bridge-onehop/config')
         const originVersion =
-          app.isPackaged && isWindowsBridgeOneHopEnabled()
+          app.isPackaged && !SELF_BUILT_UPDATES_OFF && isWindowsBridgeOneHopEnabled()
             ? await readPreBridgeUpdateOrigin(process.resourcesPath)
             : null
         if (originVersion) {
