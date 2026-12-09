@@ -1,0 +1,188 @@
+name: chphch custom build
+
+# chphch/orca fork: build our self-hosted Orca from the custom branch on hosted runners, unsigned,
+# into one release on this fork. Each build job uploads its own files to that release as soon as
+# it finishes. Release files download fast through GitHub's CDN, while workflow artifacts come
+# from US-East blob storage at about 120 KB/s per connection to the macmini (measured 2026-12-09).
+# - orca-macos-arm64 .zip/.dmg: the macmini server and the MacBook client.
+# - orca-windows-setup.exe: the 412windows client.
+# - orca-android-debugkey.apk.unsigned: carries only the build's debug key. The macmini re-signs
+#   it with our release key and uploads the result as the .apk the phone installs; the suffix
+#   keeps Obtainium from picking the debug-signed file.
+# Upstream's release workflows only run in stablyai/orca, and our tags never start with
+# android-v, which upstream's mobile release workflow listens for.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: chphch-custom-build
+  cancel-in-progress: true
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+  RELEASE_TAG: custom-${{ github.run_number }}
+
+jobs:
+  create-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "custom ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::10})" \
+            --notes "Self-built from custom @ ${GITHUB_SHA}. Unsigned desktop builds; auto-update disabled."
+
+  mac:
+    needs: create-release
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Build app
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm run build:release
+      - name: Package (arm64, unsigned)
+        run: |
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --mac dmg zip --arm64 --publish never
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" dist/*.dmg dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+
+  windows:
+    needs: create-release
+    runs-on: windows-2022
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      TrackFileAccess: 'false'
+    steps:
+      - name: Enable parallel checkout
+        run: git config --global checkout.workers 0
+      - uses: actions/checkout@v6
+      - name: Ensure the Rust toolchain
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            rustup toolchain install stable --profile minimal
+            rustup default stable
+          fi
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        id: setup-node
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build internal packages
+        run: |
+          if [ -d node_modules/bun ]; then
+            pnpm rebuild bun
+          fi
+          pnpm run --if-present build:packages
+      - uses: ./.github/actions/prepare-native-runtime
+        with:
+          native-runtime: electron
+          node-version: ${{ steps.setup-node.outputs.node-version }}
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Build app
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm run build:release
+      - name: Package (x64, unsigned)
+        shell: pwsh
+        run: |
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" dist/orca-windows-setup.exe --repo "$GITHUB_REPOSITORY" --clobber
+
+  android:
+    needs: create-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          check-latest: true
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Make it our app
+        # Applied here rather than committed: upstream edits app.json on every mobile release, so
+        # a committed change would conflict at each daily rebase. Our own package id installs
+        # beside the store app; Firebase only knows upstream's package, so the google-services
+        # file goes and background push with it. Obtainium updates the installed app in place
+        # only when versionCode grows. The app's release links point at this fork.
+        run: |
+          node -e '
+            const fs = require("node:fs")
+            const app = JSON.parse(fs.readFileSync("app.json", "utf8"))
+            const android = app.expo.android
+            android.package = "com.chphch.orca.selfhost"
+            delete android.googleServicesFile
+            android.versionCode = 100000 + Number(process.env.GITHUB_RUN_NUMBER)
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2) + "\n")
+            console.log("package", android.package, "versionCode", android.versionCode, "version", app.expo.version)
+          '
+          for f in src/app-update/github-release-update-source.ts src/components/host-connection/ProtocolBlockScreen.tsx; do
+            grep -q 'stablyai/orca' "$f" || { echo "::error::$f no longer names stablyai/orca"; exit 1; }
+            sed -i 's#stablyai/orca#chphch/orca#g' "$f"
+          done
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Expo prebuild
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build APK (debug key; the macmini re-signs it)
+        run: cd android && ./gradlew assembleRelease --no-daemon
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/orca-android-debugkey.apk.unsigned"
+          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/orca-android-debugkey.apk.unsigned" --repo "$GITHUB_REPOSITORY" --clobber
