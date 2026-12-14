@@ -239,13 +239,13 @@ export async function resolveNextHostAccount(input: {
       skip(account, 'coolingDown')
       continue
     }
-    // A sign-out holds until the account signs in again, however old; a `stale-token` 401 may be a
-    // lapsed access token the CLI renews on its next run, so it vetoes only while fresh.
+    // A sign-out holds until the account signs in again, however old. A `stale-token` 401 is not
+    // one: it is an idle login's lapsed access token, which Claude renews from the refresh token on
+    // its next run (a login that cannot renew reads `missing-credentials`). The idle-account poll
+    // re-stamps that reading every pass, so vetoing it kept every account idle past its access
+    // token's lifetime out of rotation; the switch check below already counts it as eligible.
     const signedOutAt = latest ? usageSignedOutAt(latest) : undefined
-    const authRejected =
-      (signedOutAt !== undefined && account.lastAuthenticatedAt <= signedOutAt) ||
-      (reading?.usageMetadata?.failureKind === 'stale-token' &&
-        account.lastAuthenticatedAt <= reading.updatedAt)
+    const authRejected = signedOutAt !== undefined && account.lastAuthenticatedAt <= signedOutAt
     if (authRejected || (await login.checkLogin?.()) !== true) {
       skip(account, 'notSignedIn')
       continue

@@ -398,6 +398,71 @@ it('never picks a signed-out account, however old the sign-in verdict, until it 
   )
 })
 
+it('picks an idle account whose fresh usage reading is a lapsed access token (stale-token 401)', async () => {
+  await withClaudeAccounts(
+    ['a', 'b', 'c'],
+    ['a', 'b', 'c'],
+    async ({ homeOf, transcriptPath, settings }) => {
+      // c was signed in a day ago; its access token lapsed, its refresh token is still valid.
+      await writeFile(
+        join(homeOf('c'), '.credentials.json'),
+        JSON.stringify({
+          claudeAiOauth: {
+            accessToken: 'fixture-only',
+            expiresAt: NOW - 16 * HOUR,
+            refreshToken: 'fixture-only',
+            refreshTokenExpiresAt: NOW + 30 * 24 * HOUR
+          }
+        })
+      )
+      const accounts = settings.claudeManagedAccounts.map((account) =>
+        account.id === 'c' ? { ...account, lastAuthenticatedAt: NOW - 24 * HOUR } : account
+      )
+      // The idle-account poll records this reading again on every pass, so it is always fresh.
+      const lapsedC: ProviderRateLimits = {
+        provider: 'claude',
+        updatedAt: NOW - 60_000,
+        status: 'error',
+        error: 'Claude usage updates the next time Claude runs.',
+        session: null,
+        weekly: null,
+        usageMetadata: {
+          failureKind: 'stale-token',
+          attemptedAccount: { accountId: 'c', runtime: 'host', wslDistro: null }
+        }
+      }
+      const checked: string[] = []
+      const result = await resolveNextHostAccount({
+        provider: 'claude',
+        settings: { ...settings, claudeManagedAccounts: accounts },
+        observations: indexAccountUsageObservations(null, [
+          { accountId: 'c', rateLimits: lapsedC }
+        ]),
+        cooldowns: undefined,
+        launchEnv: {},
+        activeAccount: { id: 'b', home: homeOf('b') },
+        affectedChats: [
+          {
+            record: agentSessionRecordFixture({
+              sessionId: 'cut-idle',
+              accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: homeOf('b') }
+            }),
+            transcriptPath
+          }
+        ],
+        now: NOW,
+        // The pre-switch check reads the same 401 and counts the login as renewable.
+        verifyAccount: async (accountId) => {
+          checked.push(accountId)
+          return { kind: 'ok', reading: lapsedC }
+        }
+      })
+      expect(result).toMatchObject({ candidate: { id: 'c' } })
+      expect(checked).toEqual(['c'])
+    }
+  )
+})
+
 const skipCases: {
   label: string
   ids: string[]
