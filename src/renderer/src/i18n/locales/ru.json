@@ -25122,6 +25122,7 @@
       "visualShareImagesLeftOut": "Некоторые изображения не войдут в общую копию и будут показаны заглушками: {{names}}",
       "visualLoading": "Загрузка визуализации",
       "visualOpenInNewTab": "Открыть в новой вкладке",
+      "visualZoom": "Увеличить",
       "queuedMessages": {
         "steer": "Сейчас",
         "send": "Отправить",
