@@ -2,7 +2,7 @@ import { useAppStore } from '@/store/index'
 import { captureLinkOpenIntent } from '@/lib/links/placement/link-open-intent'
 import { beginLinkOpenRequest } from '@/lib/links/link-open-request'
 import { useContext, useEffect, useRef, useState } from 'react'
-import { SquareArrowOutUpRight } from 'lucide-react'
+import { SquareArrowOutUpRight, ZoomIn } from 'lucide-react'
 import { toast } from 'sonner'
 import { ArtifactPublishButton } from '@/components/artifacts/ArtifactPublishButton'
 import {
@@ -21,6 +21,7 @@ import {
   runtimeTargetEnvironmentId
 } from '@/runtime/rpc/targets/runtime-client-target'
 import { NATIVE_CHAT_VISUAL_RESERVED_HEIGHT, NativeChatVisualFrame } from './NativeChatVisualFrame'
+import { NativeChatVisualZoomDialog } from './NativeChatVisualZoomDialog'
 import { observeTranscriptVisibility } from '../images/native-chat-image-visibility'
 import { NativeChatForwardedGestureContext } from '../../viewport/scroll/native-chat-reader-scroll-input'
 import { useNativeChatPaneVisible } from '../../pane/ownership/native-chat-pane-lifetime'
@@ -118,7 +119,12 @@ export function NativeChatInlineVisual({
       }) !== null
   )
   const [retired, setRetired] = useState(false)
+  // The chat width the zoom view lays the visual out at; null while it is closed.
+  const [zoomWidth, setZoomWidth] = useState<number | null>(null)
   const isVisible = useNativeChatPaneVisible()
+  if (!isVisible && zoomWidth !== null) {
+    setZoomWidth(null)
+  }
   const forwardGesture = useContext(NativeChatForwardedGestureContext)
   const state = useNativeChatVisualDocument(
     { target: owner.target, sessionId: owner.sessionId, file },
@@ -142,6 +148,7 @@ export function NativeChatInlineVisual({
   }
   const label = title ?? file
   const openLabel = t('components.native-chat.visualOpenInNewTab', 'Open in new tab')
+  const zoomLabel = t('components.native-chat.visualZoom', 'View larger')
 
   return (
     <div ref={boxRef} className="mt-1 mb-3 last:mb-0">
@@ -149,6 +156,21 @@ export function NativeChatInlineVisual({
         <>
           {/* Above the frame, not over it: the page owns every pixel of its box. */}
           <div className="-mr-1.5 mb-1 flex items-center justify-end gap-0.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-label={zoomLabel}
+                  onClick={() => setZoomWidth(boxRef.current?.clientWidth || null)}
+                >
+                  <ZoomIn />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={4}>
+                {zoomLabel}
+              </TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -178,6 +200,20 @@ export function NativeChatInlineVisual({
             onRetired={() => setRetired(true)}
             onReaderGesture={forwardGesture ?? undefined}
           />
+          {zoomWidth !== null ? (
+            <NativeChatVisualZoomDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) {
+                  setZoomWidth(null)
+                }
+              }}
+              document={state.document}
+              title={label}
+              layoutWidth={zoomWidth}
+              themeScope={boxRef}
+            />
+          ) : null}
         </>
       ) : (
         <div

@@ -24755,6 +24755,7 @@
       "visualShareImagesLeftOut": "Bazı görseller paylaşılan kopyaya eklenemiyor ve yer tutucu olarak görünecek: {{names}}",
       "visualLoading": "Görselleştirme yükleniyor",
       "visualOpenInNewTab": "Yeni sekmede aç",
+      "visualZoom": "Daha büyük görüntüle",
       "promptSuggestion": {
         "accept": "Öneriyi kullan"
       },
