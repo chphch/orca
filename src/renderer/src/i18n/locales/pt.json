@@ -25527,6 +25527,7 @@
       "visualShareImagesLeftOut": "Algumas imagens não cabem na cópia compartilhada e aparecerão como espaços reservados: {{names}}",
       "visualLoading": "Carregando visualização",
       "visualOpenInNewTab": "Abrir em nova aba",
+      "visualZoom": "Ver maior",
       "promptSuggestion": {
         "accept": "Aceitar sugestão"
       },

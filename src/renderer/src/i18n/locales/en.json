@@ -24404,6 +24404,7 @@
       "visualShareImagesLeftOut": "Some images can’t go in the shared copy and will show as placeholders: {{names}}",
       "visualLoading": "Loading visualization",
       "visualOpenInNewTab": "Open in new tab",
+      "visualZoom": "View larger",
       "promptSuggestion": {
         "accept": "Accept suggestion"
       },
