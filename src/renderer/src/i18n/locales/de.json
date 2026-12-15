@@ -24767,6 +24767,7 @@
       "visualShareImagesLeftOut": "Einige Bilder können nicht in die geteilte Kopie aufgenommen werden und erscheinen als Platzhalter: {{names}}",
       "visualLoading": "Visualisierung wird geladen",
       "visualOpenInNewTab": "In neuem Tab öffnen",
+      "visualZoom": "Größer anzeigen",
       "promptSuggestion": {
         "accept": "Vorschlag übernehmen"
       },
