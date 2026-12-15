@@ -22,12 +22,20 @@ afterEach(() => {
   panZoom = null
 })
 
-function Probe(): null {
-  panZoom = useMobilePanZoom(content, false, insets)
+/** An image under the viewer's controls or, given a height, a document that can still change it. */
+function Probe({ documentHeight }: { documentHeight?: number }): null {
+  const image = documentHeight === undefined
+  panZoom = useMobilePanZoom(
+    image ? content : { width: content.width, height: documentHeight },
+    false,
+    image ? insets : undefined,
+    null,
+    !image
+  )
   return null
 }
 
-function mount(): void {
+function mount(documentHeight?: number): void {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -39,19 +47,19 @@ function mount(): void {
     }
   )
   act(() => {
-    renderer = create(createElement(Probe))
+    renderer = create(createElement(Probe, { documentHeight }))
   })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the hook reads only clientWidth and clientHeight of the canvas.
   const canvas = { clientWidth: viewport.width, clientHeight: viewport.height } as HTMLDivElement
   act(() => panZoom?.setCanvas(canvas))
 }
 
-function pointer(type: string, at: PanZoomPoint): React.PointerEvent<HTMLDivElement> {
+function pointer(type: string, at: PanZoomPoint, id = 1): React.PointerEvent<HTMLDivElement> {
   clock += 50
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the hook reads only these fields of a pointer event.
   return {
     type,
-    pointerId: 1,
+    pointerId: id,
     clientX: at.x,
     clientY: at.y,
     timeStamp: clock,
@@ -67,23 +75,79 @@ function contentPointAt(at: PanZoomPoint): PanZoomPoint {
   return { x: (at.x - offset!.x) / scale, y: (at.y - offset!.y) / scale }
 }
 
+function drag(from: PanZoomPoint, to: PanZoomPoint): void {
+  act(() => panZoom!.handlers.onPointerDown?.(pointer('pointerdown', from)))
+  act(() => panZoom!.handlers.onPointerMove?.(pointer('pointermove', to)))
+  act(() => panZoom!.handlers.onPointerUp?.(pointer('pointerup', to)))
+}
+
+function doubleTap(at: PanZoomPoint): void {
+  drag(at, at)
+  drag(at, at)
+}
+
+/** Two fingers beside `middle`, spread from `start` to `end` pixels apart. */
+function pinch(middle: PanZoomPoint, start: number, end: number): void {
+  const finger = (id: number, gap: number): PanZoomPoint => ({
+    x: middle.x + (id === 1 ? -gap / 2 : gap / 2),
+    y: middle.y
+  })
+  for (const id of [1, 2]) {
+    act(() => panZoom!.handlers.onPointerDown?.(pointer('pointerdown', finger(id, start), id)))
+  }
+  for (const id of [1, 2]) {
+    act(() => panZoom!.handlers.onPointerMove?.(pointer('pointermove', finger(id, end), id)))
+  }
+  for (const id of [1, 2]) {
+    act(() => panZoom!.handlers.onPointerUp?.(pointer('pointerup', finger(id, end), id)))
+  }
+}
+
+function resizeTo(documentHeight: number): void {
+  act(() => renderer!.update(createElement(Probe, { documentHeight })))
+}
+
 it('double-tap after a drag at fit zooms around the content under the finger', () => {
   mount()
-  const drag = (from: PanZoomPoint, to: PanZoomPoint): void => {
-    act(() => panZoom!.handlers.onPointerDown?.(pointer('pointerdown', from)))
-    act(() => panZoom!.handlers.onPointerMove?.(pointer('pointermove', to)))
-    act(() => panZoom!.handlers.onPointerUp?.(pointer('pointerup', to)))
-  }
   const fittedTop = panZoom!.offset!.y
   drag({ x: 196, y: 400 }, { x: 196, y: 600 })
   expect(panZoom!.offset!.y).toBeGreaterThan(fittedTop)
 
   const tapAt = { x: 196, y: 300 }
   const before = contentPointAt(tapAt)
-  drag(tapAt, tapAt)
-  drag(tapAt, tapAt)
+  doubleTap(tapAt)
 
   expect(panZoom!.scale).toBeGreaterThan(viewport.height / content.height)
   expect(contentPointAt(tapAt).x).toBeCloseTo(before.x)
   expect(contentPointAt(tapAt).y).toBeCloseTo(before.y)
+})
+
+it('keeps the zoomed-in place when a document grows, and zooms on from there', () => {
+  mount(3_000)
+  const middle = { x: 196, y: 400 }
+  doubleTap(middle)
+  pinch(middle, 100, 150)
+  const { scale, offset } = panZoom!
+  expect(scale).toBeCloseTo(1.5)
+
+  resizeTo(12_000)
+  expect(panZoom!.scale).toBeCloseTo(1.5)
+  expect(panZoom!.offset!.x).toBeCloseTo(offset!.x)
+  expect(panZoom!.offset!.y).toBeCloseTo(offset!.y)
+
+  pinch(middle, 100, 120)
+  expect(panZoom!.scale).toBeCloseTo(1.8)
+})
+
+it('stays where a shrink moved it when a document grows back', () => {
+  mount(3_000)
+  doubleTap({ x: 196, y: 400 })
+  drag({ x: 196, y: 800 }, { x: 196, y: -5_000 })
+  resizeTo(1_500)
+  const shown = panZoom!.offset!.y
+
+  resizeTo(3_000)
+
+  expect(panZoom!.scale).toBeCloseTo(1)
+  expect(panZoom!.offset!.y).toBeCloseTo(shown)
 })

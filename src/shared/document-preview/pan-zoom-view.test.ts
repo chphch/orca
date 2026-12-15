@@ -5,6 +5,7 @@ import {
   getPanZoomFitScale,
   getPanZoomViewOffset,
   panView,
+  zoomViewAt,
   type PanZoomInsets,
   type PanZoomSize,
   type PanZoomView
@@ -30,6 +31,23 @@ function dragFar(delta: { x: number; y: number }) {
   const zoomed = { zoom: 8, center: getFittedPanZoomView(content).center }
   return edges(panView(zoomed, delta, fitScale * zoomed.zoom, content, viewport, insets))
 }
+
+it('never zooms against a pinch when a resize left the view past a limit', () => {
+  const pinchTo = (zoom: number, nextZoom: number): number =>
+    zoomViewAt({
+      view: { zoom, center: getFittedPanZoomView(content).center },
+      nextZoom,
+      anchor: { x: 200, y: 400 },
+      viewport,
+      fitScale,
+      content
+    }).zoom
+  // The limits at this fit are 0.25 and 8.
+  expect(pinchTo(20, 22)).toBe(20)
+  expect(pinchTo(20, 18)).toBe(18)
+  expect(pinchTo(0.1, 0.09)).toBe(0.1)
+  expect(pinchTo(0.1, 0.11)).toBe(0.11)
+})
 
 describe('pan-zoom containment insets', () => {
   it('lets zoomed content pan its edges out from under the insets', () => {
