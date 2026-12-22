@@ -1,5 +1,5 @@
-// Teardown reuses the sidebar's lead/child fold but keeps open questions 'blocked', so
-// restartActivityWaitsOnPerson skips auto-resume.
+// Teardown reuses the sidebar's lead/child fold but keeps open questions 'blocked', so a restart
+// offer still says the chat was waiting on its person.
 
 import type {
   AgentJournalRenderItem,

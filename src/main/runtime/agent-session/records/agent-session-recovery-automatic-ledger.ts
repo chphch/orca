@@ -6,7 +6,6 @@ import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import type { AgentSessionResumeMarker } from '../../../../shared/agent-session/lifecycle/resume/agent-session-resume-marker'
-import { restartActivityOnlyWaitsOnPerson } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-restart-activity'
 import { readNodeFileWithinLimit } from '../../../../shared/file-content/node-bounded-file-reader'
 import { writeRecoveryFileDurable } from './agent-session-recovery-capsule-file'
 import type { RecoveryEntry } from './agent-session-recovery-capsule-entries'
@@ -125,8 +124,10 @@ export function writeAutomaticRestartLedger(
 }
 
 /** Orca continues on its own only a cut from the run that just ended, whose agent was proven to
- *  have exited, that is not only asking a person, that it has not continued before, and while it
- *  took fewer than three in five minutes. */
+ *  have exited, that it has not continued before, and while it took fewer than three in five
+ *  minutes. A cut that was waiting on a person's answer is continued too: the continuation tells
+ *  its agent to ask again, so the chat waits on the person as before the restart instead of
+ *  standing stopped until they press Resume. */
 export function automaticallyContinuable(
   ledger: AutomaticRestartLedger,
   marker: AgentSessionResumeMarker,
@@ -136,7 +137,6 @@ export function automaticallyContinuable(
   return (
     !ledger.passed.includes(offerKey(marker)) &&
     marker.exitUnproven !== true &&
-    !restartActivityOnlyWaitsOnPerson(marker.activity) &&
     !taken.some((entry) => entry.work === cutOf(marker)) &&
     taken.filter((entry) => now - entry.at <= AUTOMATIC_CONTINUATION_WINDOW_MS).length <
       AUTOMATIC_CONTINUATION_LIMIT

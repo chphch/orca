@@ -60,6 +60,25 @@ describe('durable restart offers', () => {
     expect((await capsule.list(NOW)).map((offer) => offer.trigger)).toEqual(['crash'])
   })
 
+  it('lets a launch take a chat cut while waiting on its person, never a crash cut whose agent may run', async () => {
+    const question = { kind: 'question' as const, label: 'Which branch?' }
+    const waiting = marker({ activity: { state: 'blocked', prompts: [question], tasks: [] } })
+    const crashed = marker({
+      sessionId: 'crashed',
+      trigger: 'crash',
+      exitUnproven: true,
+      activity: { state: 'working', prompts: [], tasks: [] }
+    })
+    await capsule.record([waiting, crashed], NOW)
+
+    const taken = await capsule.beginResume(undefined, 'launch', NOW, true)
+    expect(taken.map((offer) => offer.sessionId)).toEqual([SESSION])
+    expect((await capsule.list(NOW)).map((offer) => offer.sessionId)).toEqual(['crashed'])
+    const ledgerFile = join(directory, 'agent-session-recovery-automatic.json')
+    const ledger = JSON.parse(await readFile(ledgerFile, 'utf8'))
+    expect(ledger.taken[SESSION]).toEqual([{ at: NOW, work: 'turn:turn-1' }])
+  })
+
   it.each(['selected', 'all'] as const)(
     'does not name as abandoned a failure being retried, dismissing %s',
     async (which) => {
