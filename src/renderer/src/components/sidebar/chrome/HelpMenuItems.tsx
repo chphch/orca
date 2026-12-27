@@ -26,6 +26,7 @@ import {
 import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 import { appStoreActions } from '@/store/actions'
+import { UPDATER_IN_BUILD } from '#shared/updater/updater-build-switch'
 
 const DOCS_URL = 'https://orca.dev/docs'
 const CHANGELOG_URL = 'https://orca.dev/changelog'
@@ -218,20 +219,24 @@ export function HelpMenuItems({
       </DropdownMenuItem>
       <HelpExternalMenuItems showInnerSeparator={dividers === 'default'} />
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        disabled={updateStatus.state === 'checking' || updateStatus.state === 'downloading'}
-        onPointerDown={handleCheckForUpdatesPointerDown}
-        onSelect={handleCheckForUpdates}
-        title={updateCheckHint}
-      >
-        {updateStatus.state === 'checking' ? (
-          <Loader2 className="size-3.5 animate-spin" />
-        ) : (
-          <RefreshCw className="size-3.5" />
-        )}
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
-      </DropdownMenuItem>
-      {innerSeparator}
+      {UPDATER_IN_BUILD ? (
+        <>
+          <DropdownMenuItem
+            disabled={updateStatus.state === 'checking' || updateStatus.state === 'downloading'}
+            onPointerDown={handleCheckForUpdatesPointerDown}
+            onSelect={handleCheckForUpdates}
+            title={updateCheckHint}
+          >
+            {updateStatus.state === 'checking' ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="size-3.5" />
+            )}
+            {t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
+          </DropdownMenuItem>
+          {innerSeparator}
+        </>
+      ) : null}
       <DropdownMenuItem onSelect={onRestartOrca} disabled={isRestartingOrca}>
         <RotateCw className="size-3.5" />
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Orca')}

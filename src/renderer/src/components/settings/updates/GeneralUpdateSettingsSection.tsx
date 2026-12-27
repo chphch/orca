@@ -19,6 +19,7 @@ import {
   teamDisablesUpdatesFor
 } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { resolveAutomaticUpdateMode } from '../../../../../shared/updater/automatic-update-mode'
+import { UPDATER_IN_BUILD } from '#shared/updater/updater-build-switch'
 import { getBuiltInAppIconUrl } from '../appearance/app-icon-urls'
 import { UpdateStatusRow } from './UpdateStatusRow'
 import { getUpdateStatusRowModel } from './update-status-row-model'
@@ -61,11 +62,11 @@ export function GeneralUpdateSettingsSection({
     (orcaProfileAuthStatus) => getOrcaCloudTeamCapabilities(orcaProfileAuthStatus)?.teamPolicy
   )
   const teamDelayDays = teamPolicy?.updateDelayDays
-  const updatesDisabledByTeam = teamDisablesUpdatesFor(teamPolicy, appVersion)
-  // The delay only matters when something will check: hidden when the team turns updates off, or
-  // when the user turned checks off and the team neither sets a delay nor forces updates.
+  const updatesOff = !UPDATER_IN_BUILD || teamDisablesUpdatesFor(teamPolicy, appVersion)
+  // The delay only matters when something will check: hidden when this build or the team turns
+  // updates off, or when the user turned checks off and the team neither sets a delay nor forces updates.
   const showUpdateDelay =
-    !updatesDisabledByTeam &&
+    !updatesOff &&
     (automaticUpdateMode !== 'off' ||
       teamDelayDays !== undefined ||
       teamPolicy?.forceUpdates === true)
@@ -137,7 +138,7 @@ export function GeneralUpdateSettingsSection({
     showManualRestart,
     retainedVersion: nextRetainedVersion,
     canSkipDelay: teamDelayDays === undefined,
-    updatesDisabledByTeam,
+    updatesDisabledByTeam: updatesOff,
     now
   })
 
@@ -182,7 +183,7 @@ export function GeneralUpdateSettingsSection({
         <AutomaticUpdatesSetting appVersion={appVersion} forceVisible={showAllRows} />
       )}
       {showUpdateDelay ? <UpdateDelaySetting forceVisible={showAllRows} /> : null}
-      {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
+      {channelSwitcherRevealed && UPDATER_IN_BUILD ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates forceVisible={showAllRows} />
     </SettingsGroup>
   )
