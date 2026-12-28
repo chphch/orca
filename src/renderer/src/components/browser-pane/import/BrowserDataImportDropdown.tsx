@@ -3,7 +3,9 @@ import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
@@ -17,8 +19,30 @@ function profileLabel(profile: BrowserImportSourceOption): string {
     : (profile.dropdownName ?? profile.profileName)
 }
 
+function BrowserImportSourceItem({
+  option
+}: {
+  option: BrowserImportSourceOption
+}): React.JSX.Element {
+  return (
+    <SelectItem value={option.key}>
+      <span className="flex min-w-0 items-center gap-2">
+        <BrowserBrandIcon family={option.browserFamily} />
+        <span className="truncate font-medium">{option.browserLabel}</span>
+        <span className="truncate text-muted-foreground">{profileLabel(option)}</span>
+        {option.account ? (
+          <span className="truncate text-2xs text-muted-foreground/80">· {option.account}</span>
+        ) : null}
+      </span>
+    </SelectItem>
+  )
+}
+
 type BrowserDataImportDropdownProps = {
   options: readonly BrowserImportSourceOption[]
+  /** The paired server's own browsers, when `options` are this desktop's. */
+  serverOptions: readonly BrowserImportSourceOption[]
+  serverLabel: string | null
   selectedOption: BrowserImportSourceOption | null
   detectedBrowsersLoaded: boolean
   searchFailed: boolean
@@ -29,6 +53,8 @@ type BrowserDataImportDropdownProps = {
 
 export function BrowserDataImportDropdown({
   options,
+  serverOptions,
+  serverLabel,
   selectedOption,
   detectedBrowsersLoaded,
   searchFailed,
@@ -38,7 +64,7 @@ export function BrowserDataImportDropdown({
 }: BrowserDataImportDropdownProps): React.JSX.Element {
   const t = useTranslate()
   const fromLabelId = useId()
-  if (options.length === 0 || !selectedOption) {
+  if (options.length + serverOptions.length === 0 || !selectedOption) {
     if (searchFailed && !detectedBrowsersLoaded) {
       return (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-border/80 bg-card/60 px-4 py-5 text-center">
@@ -82,24 +108,33 @@ export function BrowserDataImportDropdown({
               <span className="truncate text-xs text-muted-foreground">
                 {profileLabel(selectedOption)}
               </span>
+              {selectedOption.machine === 'remote' ? (
+                <span className="truncate text-xs text-muted-foreground">· {serverLabel}</span>
+              ) : null}
             </span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {options.map((opt) => (
-            <SelectItem key={opt.key} value={opt.key}>
-              <span className="flex min-w-0 items-center gap-2">
-                <BrowserBrandIcon family={opt.browserFamily} />
-                <span className="truncate font-medium">{opt.browserLabel}</span>
-                <span className="truncate text-muted-foreground">{profileLabel(opt)}</span>
-                {opt.account ? (
-                  <span className="truncate text-2xs text-muted-foreground/80">
-                    · {opt.account}
-                  </span>
-                ) : null}
-              </span>
-            </SelectItem>
-          ))}
+          {serverOptions.length === 0 ? (
+            options.map((opt) => <BrowserImportSourceItem key={opt.key} option={opt} />)
+          ) : (
+            <>
+              {options.length > 0 ? (
+                <SelectGroup>
+                  <SelectLabel>{t('browser.import.thisDevice', 'This device')}</SelectLabel>
+                  {options.map((opt) => (
+                    <BrowserImportSourceItem key={opt.key} option={opt} />
+                  ))}
+                </SelectGroup>
+              ) : null}
+              <SelectGroup>
+                <SelectLabel>{serverLabel}</SelectLabel>
+                {serverOptions.map((opt) => (
+                  <BrowserImportSourceItem key={opt.key} option={opt} />
+                ))}
+              </SelectGroup>
+            </>
+          )}
         </SelectContent>
       </Select>
     </div>

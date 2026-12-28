@@ -138,8 +138,15 @@ export function BrowserDataImportCategoryList({
       : scope.mode === 'page'
         ? pageSite
         : null
+  const { route } = sources
+  const fromServer = source.machine === 'remote'
   const environmentId =
-    sources.route?.kind === 'remote-runtime' ? sources.route.environmentId : null
+    route?.kind === 'remote-runtime' || (route?.kind === 'client-host' && fromServer)
+      ? route.environmentId
+      : null
+  // Where the server draws its own pages, its cookies stay on it.
+  const copiedFromHost =
+    fromServer && sources.sourceMachine !== 'remote' ? sources.remoteHostLabel : null
   return (
     <ul>
       {BROWSER_IMPORT_CATEGORY_ORDER.map((category) => {
@@ -153,7 +160,12 @@ export function BrowserDataImportCategoryList({
         const mixed = extensions && checked && chosenIds.length < choices.length
         const showSites = category === 'cookies' && checked && !file
         const id = prefix + category
-        const description = categoryDescription(category, t, file, sources.remoteHostLabel)
+        const description =
+          category === 'cookies' && !file && copiedFromHost
+            ? t('browser.import.cookiesFromHost', 'Copies logins from {{host}} to this device', {
+                host: copiedFromHost
+              })
+            : categoryDescription(category, t, file, sources.remoteHostLabel)
         const count = countLabel(category, preview, t, file)
         return (
           <li key={category}>

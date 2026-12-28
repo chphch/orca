@@ -5,9 +5,13 @@ import {
   buildBrowserImportGroups,
   type DetectedImportBrowser
 } from '@/lib/browser/cookies/browser-data-import-model'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStore } from '@/store/index'
 import { appStoreActions } from '@/store/actions'
+import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { browserPickerSources } from '#shared/browser/import/firefox-profile-labels'
+import { BROWSER_SOURCE_COOKIE_READ_RUNTIME_CAPABILITY } from '#shared/browser/runtime/browser-runtime-capabilities'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '#shared/orca-profiles/orca-cloud-team-policy'
 import type { BrowserDataImportDialogProps } from './BrowserDataImportDialog'
 
@@ -88,6 +92,57 @@ function useInstalledSources(
   }
 }
 
+/** The browsers installed on a paired server that can hand their cookies to this desktop. */
+function useServerBrowsers(environmentId: string | null): {
+  browsers: readonly DetectedImportBrowser[]
+  searching: boolean
+} {
+  const canRead = useRuntimeHostStatusSelector(
+    environmentId,
+    (entry) =>
+      entry?.status?.capabilities?.includes(BROWSER_SOURCE_COOKIE_READ_RUNTIME_CAPABILITY) === true
+  )
+  const target = canRead ? environmentId : null
+  const [found, setFound] = useState<{
+    environmentId: string
+    browsers: readonly DetectedImportBrowser[]
+  } | null>(null)
+
+  useEffect(() => {
+    if (!target) {
+      return
+    }
+    let current = true
+    void callRuntimeRpc(
+      { kind: 'environment', environmentId: target },
+      'browser.profileDetectBrowsers',
+      undefined,
+      { timeoutMs: 15_000 }
+    )
+      .then(({ browsers }) => browserPickerSources(browsers))
+      .catch(() => null)
+      .then((browsers) => {
+        if (current) {
+          setFound((earlier) =>
+            browsers === null && earlier?.environmentId === target
+              ? earlier
+              : { environmentId: target, browsers: browsers ?? EMPTY_BROWSERS }
+          )
+        }
+      })
+    return () => {
+      current = false
+    }
+  }, [target])
+
+  // Kept while the server is away: dropping a picked browser would import another one in its place.
+  const settled = found !== null && found.environmentId === environmentId
+  return {
+    browsers: settled ? found.browsers : EMPTY_BROWSERS,
+    searching: target !== null && !settled
+  }
+}
+
 function importRoute({ pageRoute, destinationRoute }: BrowserDataImportDialogProps) {
   return pageRoute && pageRoute.kind !== 'local' ? pageRoute : destinationRoute
 }
@@ -110,12 +165,27 @@ export function useBrowserImportSources(props: BrowserDataImportDialogProps) {
   const remoteHostLabel = route && route.kind !== 'local' ? route.hostLabel : null
 
   const installed = useInstalledSources(props, cookiesOnlyRemote)
+  // Settings already lists the server's own browsers unless this desktop hosts its pages.
+  const server = useServerBrowsers(
+    route?.kind === 'client-host' ||
+      (route?.kind === 'remote-runtime' && installed.sourceMachine === 'client')
+      ? route.environmentId
+      : null
+  )
+  const serverGroups = useMemo(
+    () => buildBrowserImportGroups(server.browsers, 'remote', true),
+    [server.browsers]
+  )
   const policy = useImportPolicy()
   const [localApi] = useState(() => window.api.browser.sessionImportSources)
   const previewApi = !installed.sourceMachine && !cookiesOnlyRemote ? localApi : undefined
   const api = !route || route.kind === 'local' ? previewApi : undefined
   return {
     ...installed,
+    detectedBrowsersLoaded: installed.detectedBrowsersLoaded && !server.searching,
+    /** The paired server's own browsers, when `groups` holds this desktop's. */
+    serverGroups,
+    serverBrowsers: server.browsers,
     api,
     previewApi,
     policy: { ...policy, history: true },

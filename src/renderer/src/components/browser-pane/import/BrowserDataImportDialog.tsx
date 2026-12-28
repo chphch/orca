@@ -14,6 +14,7 @@ import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { browserCookieImportFailureText } from '@/lib/browser/cookies/browser-cookie-import-error-copy'
 import { emitBrowserCookieImportToast } from '@/lib/browser/cookies/browser-cookie-import-toast'
+import { browserSourceOnHost } from '@/lib/browser/cookies/browser-profile-source-label'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { browserImportTargetKey, useBrowserImportSources } from './use-browser-import-sources'
@@ -95,9 +96,11 @@ function BrowserDataImportDialogOpen(props: BrowserDataImportDialogProps): React
     searchForBrowsers,
     cookiesOnlyRemote,
     sshTargetId,
+    remoteHostLabel,
     policy
   } = sources
   const options = groups.flatMap((group) => group.profiles)
+  const serverOptions = sources.serverGroups.flatMap((group) => group.profiles)
   const activeProfileAccount = useAppStoreFields(
     ['orcaProfileAuthStatus', 'activeOrcaProfileId', 'orcaProfiles'],
     resolveActiveOrcaProfileAccountEmail
@@ -120,8 +123,9 @@ function BrowserDataImportDialogOpen(props: BrowserDataImportDialogProps): React
   const running = phase === 'importing' ? activeRun : null
   const selectedOption =
     running?.source ??
-    options.find((opt) => opt.key === selectedKey) ??
-    defaultBrowserImportSourceOption(detectedBrowsers, options, activeProfileAccount)
+    [...options, ...serverOptions].find((opt) => opt.key === selectedKey) ??
+    defaultBrowserImportSourceOption(detectedBrowsers, options, activeProfileAccount) ??
+    defaultBrowserImportSourceOption(sources.serverBrowsers, serverOptions, activeProfileAccount)
   // The flat picker has no fresh preview. Its cached file flags may predate a new data file.
   const chromium = CHROMIUM_DATA_IMPORT_FAMILIES.has(selectedOption?.browserFamily ?? '')
   const available = effectiveImportCategories(
@@ -237,7 +241,12 @@ function BrowserDataImportDialogOpen(props: BrowserDataImportDialogProps): React
               <DialogDescription>
                 {summarySource
                   ? t('browser.import.completeSubtitle', 'Summary for {{browser}}', {
-                      browser: summarySource.browserLabel
+                      browser: browserSourceOnHost(
+                        summarySource.browserLabel,
+                        summarySource.machine === 'remote',
+                        remoteHostLabel,
+                        t
+                      )
                     })
                   : t('browser.import.completeSubtitleGeneric', 'Review the import results below')}
               </DialogDescription>
@@ -277,6 +286,8 @@ function BrowserDataImportDialogOpen(props: BrowserDataImportDialogProps): React
             <div className="space-y-3">
               <BrowserDataImportDropdown
                 options={options}
+                serverOptions={serverOptions}
+                serverLabel={remoteHostLabel}
                 selectedOption={selectedOption}
                 detectedBrowsersLoaded={detectedBrowsersLoaded}
                 searchFailed={searchFailed}

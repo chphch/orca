@@ -744,6 +744,7 @@
         "noCookiesForSites": "{{sites}} için çerez bulunamadı.",
         "serverCantImportSites": "Seçilen siteleri içe aktarmak için bu sunucudaki Orca'yı güncelleyin.",
         "noRefreshSource": "Bu profil için yenilenecek bir tarayıcı içe aktarması yok.",
+        "tooManyCookies": "Bu tarayıcıda tek seferde kopyalanamayacak kadar çok çerez var. Bunun yerine site seçin.",
         "blockedByTeamPolicy": "Çerez içe aktarma ekibiniz tarafından kapatıldı."
       },
       "notice": {
@@ -946,6 +947,7 @@
       "title": "Tarama verilerini içe aktar",
       "subtitle": "Yerleşik tarayıcıya aktarılacak verileri seçin",
       "fromLabel": "Kaynak",
+      "thisDevice": "Bu cihaz",
       "noBrowsers": "Bu cihazda desteklenen tarayıcı bulunamadı.",
       "detectingBrowsers": "Yüklü tarayıcılar aranıyor…",
       "fromFile": "Çerez dosyası…",
@@ -994,6 +996,9 @@
         "error": "İçe aktarılamadı"
       },
       "cookiesHost": "{{host}} hedefine aktarılır",
+      "cookiesFromHost": "{{host}} üzerindeki oturumları bu cihaza kopyalar",
+      "sourceOnHost": "{{host}} üzerindeki {{source}}",
+      "errorOnHost": "{{host}}: {{error}}",
       "sites": {
         "label": "Siteler",
         "all": "Tüm siteler",

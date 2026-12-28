@@ -27219,6 +27219,7 @@
         "noCookiesForSites": "No se encontraron cookies para {{sites}}.",
         "serverCantImportSites": "Actualiza Orca en este servidor para importar los sitios elegidos.",
         "noRefreshSource": "No hay ninguna importación de navegador que actualizar para este perfil.",
+        "tooManyCookies": "Este navegador tiene demasiadas cookies para copiarlas de una vez. Elige sitios concretos.",
         "blockedByTeamPolicy": "Tu equipo desactivó la importación de cookies."
       },
       "notice": {
@@ -27426,6 +27427,7 @@
       "title": "Importar datos de navegación",
       "subtitle": "Elige qué datos quieres importar al navegador integrado",
       "fromLabel": "Origen",
+      "thisDevice": "Este dispositivo",
       "noBrowsers": "No se encontraron navegadores compatibles en este dispositivo.",
       "detectingBrowsers": "Buscando navegadores instalados…",
       "fromFile": "Archivo de cookies…",
@@ -27482,6 +27484,9 @@
         "error": "Error"
       },
       "cookiesHost": "Se importan en {{host}}",
+      "cookiesFromHost": "Copia los inicios de sesión de {{host}} a este dispositivo",
+      "sourceOnHost": "{{source}} en {{host}}",
+      "errorOnHost": "En {{host}}: {{error}}",
       "sites": {
         "label": "Sitios",
         "all": "Todos los sitios",

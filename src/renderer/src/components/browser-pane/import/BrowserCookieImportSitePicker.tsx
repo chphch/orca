@@ -10,6 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslate } from '@/i18n/use-translate'
 import { browserCookieImportFailureText } from '@/lib/browser/cookies/browser-cookie-import-error-copy'
 import { listBrowserCookieImportSourceSites } from '@/lib/browser/cookies/browser-cookie-source-sites'
+import type { BrowserImportSourceOption } from '@/lib/browser/cookies/browser-data-import-model'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import type { BrowserCookieSourceSite } from '../../../../../shared/browser/cookies/browser-cookie-source-sites'
 import { MAX_COOKIE_IMPORT_SITES } from '../../../../../shared/browser/cookies/cookie-import-sites'
@@ -23,8 +24,11 @@ type SiteList =
 const MAX_LISTED_SITES = 100
 
 type BrowserCookieImportSitePickerProps = {
-  source: { browserFamily: string; profileDirectory: string; browserLabel: string }
-  /** The paired server whose own browsers the import reads, from Settings. */
+  source: Pick<
+    BrowserImportSourceOption,
+    'browserFamily' | 'profileDirectory' | 'browserLabel' | 'machine'
+  >
+  /** The paired server whose own browsers the import may read. */
   environmentId: string | null
   siteScope: BrowserCookieImportSiteScopeState
   disabled: boolean
@@ -47,7 +51,7 @@ export function BrowserCookieImportSitePicker({
   const t = useTranslate()
   const [query, setQuery] = useState('')
   const [list, setList] = useState<SiteList>({ status: 'loading' })
-  const { browserFamily, profileDirectory } = source
+  const { browserFamily, profileDirectory, machine: sourceMachine } = source
   const listing = scope.mode === 'chosen'
 
   // Read the source's site list only once someone asks to choose; skip while an import is running.
@@ -61,7 +65,7 @@ export function BrowserCookieImportSitePicker({
     void listBrowserCookieImportSourceSites({
       browserFamily,
       browserProfile: profileDirectory,
-      ...(environmentId ? { environmentId } : {})
+      ...(environmentId ? { environmentId, sourceMachine } : {})
     })
       .then((result) => {
         if (!current) {
@@ -91,6 +95,7 @@ export function BrowserCookieImportSitePicker({
     browserFamily,
     profileDirectory,
     environmentId,
+    sourceMachine,
     onSitesLoading,
     onSitesLoaded
   ])

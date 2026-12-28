@@ -334,7 +334,7 @@ export type BrowserSlice = {
     pageRoute?: BrowserPageCookieImportRoute | null,
     /** Registrable domains (e.g. "github.com") to import; omitted imports every site. */
     sites?: readonly string[],
-    /** The computer the browser was listed on; a Settings import refuses the other one. */
+    /** The computer the browser was listed on, never swapped for the other one; 'remote' is the paired server's own. */
     sourceMachine?: 'client' | 'remote'
   ) => Promise<BrowserCookieImportExecutionResult>
   /** Clears every store of one host's profile: a paired server's on both machines. `pairingRevision` is the one the person confirmed. */

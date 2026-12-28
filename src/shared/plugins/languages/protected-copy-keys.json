@@ -1764,6 +1764,7 @@
     "browser.import.completeSubtitleGeneric",
     "browser.import.completeTitle",
     "browser.import.cookieDescription",
+    "browser.import.cookiesFromHost",
     "browser.import.cookiesHost",
     "browser.import.detectFailed",
     "browser.import.detectingBrowsers",

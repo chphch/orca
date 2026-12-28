@@ -31,7 +31,7 @@ export type BrowserImportSourceOption = {
   available: BrowserDataImportSelection
   account?: string
   duplicateName?: boolean
-  /** The computer it was listed on, for a paired server's import from Settings. */
+  /** The computer it was listed on, for a paired server's import: 'remote' is the server's own browser. */
   machine?: 'client' | 'remote'
 }
 
