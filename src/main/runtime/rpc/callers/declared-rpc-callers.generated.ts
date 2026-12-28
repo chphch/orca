@@ -1084,6 +1084,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'browser.profileImportSitesFromBrowser': { phone: 'refused', teammate: 'refused' },
   'browser.profileList': { phone: 'execution-host', teammate: 'refused' },
   'browser.profileListSourceSites': { phone: 'refused', teammate: 'refused' },
+  'browser.profileReadSourceCookies': { phone: 'refused', teammate: 'refused' },
   'browser.profileRefreshCookies': { phone: 'refused', teammate: 'refused' },
   'browser.profileSetDefault': { phone: 'refused', teammate: 'refused' },
   'browser.readImage': {

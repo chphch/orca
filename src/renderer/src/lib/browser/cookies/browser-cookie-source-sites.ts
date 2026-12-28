@@ -6,19 +6,22 @@ import type { BrowserCookieSourceSitesResult } from '../../../../../shared/brows
 
 /**
  * Sites in the source profile an import would read. Pages and SSH hosts read this desktop's
- * browsers; a paired server's profile reads the server's own unless this desktop hosts its pages.
+ * browsers; a paired server's profile reads the server's own when this desktop doesn't host its
+ * pages, or when the person picked one of them.
  */
 export async function listBrowserCookieImportSourceSites(args: {
   browserFamily: string
   browserProfile: string
-  /** Set when the import fills a paired server's profile from Settings. */
+  /** Set when the import fills a paired server's profile from Settings, or reads its browser. */
   environmentId?: string
+  fromServer?: boolean
 }): Promise<BrowserCookieSourceSitesResult> {
   const source = { browserFamily: args.browserFamily, browserProfile: args.browserProfile }
   const { environmentId } = args
   if (
     !environmentId ||
-    (await window.api.browser.sessionDetectBrowsersForClientHost({ environmentId })) !== null
+    (!args.fromServer &&
+      (await window.api.browser.sessionDetectBrowsersForClientHost({ environmentId })) !== null)
   ) {
     return window.api.browser.sessionListSourceSites(source)
   }

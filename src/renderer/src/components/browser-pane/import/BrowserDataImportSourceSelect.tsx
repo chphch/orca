@@ -3,7 +3,9 @@ import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
@@ -12,7 +14,9 @@ import { BrowserBrandIcon } from './BrowserBrandIcon'
 import type { BrowserImportSourceOption } from '@/lib/browser/cookies/browser-data-import-model'
 
 type BrowserDataImportSourceSelectProps = {
+  /** This desktop's browsers, then the paired server's. */
   options: readonly BrowserImportSourceOption[]
+  serverLabel: string | null
   selectedOption: BrowserImportSourceOption | null
   detectedBrowsersLoaded: boolean
   searchFailed: boolean
@@ -21,8 +25,28 @@ type BrowserDataImportSourceSelectProps = {
   onSelectKey: (key: string) => void
 }
 
+function BrowserImportSourceItem({
+  option
+}: {
+  option: BrowserImportSourceOption
+}): React.JSX.Element {
+  return (
+    <SelectItem value={option.key}>
+      <span className="flex min-w-0 items-center gap-2">
+        <BrowserBrandIcon family={option.browserFamily} />
+        <span className="truncate font-medium">{option.browserLabel}</span>
+        <span className="truncate text-muted-foreground">{option.profileName}</span>
+        {option.account ? (
+          <span className="truncate text-2xs text-muted-foreground/80">· {option.account}</span>
+        ) : null}
+      </span>
+    </SelectItem>
+  )
+}
+
 export function BrowserDataImportSourceSelect({
   options,
+  serverLabel,
   selectedOption,
   detectedBrowsersLoaded,
   searchFailed,
@@ -56,6 +80,9 @@ export function BrowserDataImportSourceSelect({
     )
   }
 
+  const deviceOptions = options.filter((opt) => !opt.fromServer)
+  const serverOptions = options.filter((opt) => opt.fromServer)
+
   return (
     <div className="flex items-center gap-2.5">
       <span id={fromLabelId} className="w-8 shrink-0 text-xs text-muted-foreground">
@@ -76,24 +103,33 @@ export function BrowserDataImportSourceSelect({
               <span className="truncate text-xs text-muted-foreground">
                 {selectedOption.profileName}
               </span>
+              {selectedOption.fromServer ? (
+                <span className="truncate text-xs text-muted-foreground">· {serverLabel}</span>
+              ) : null}
             </span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {options.map((opt) => (
-            <SelectItem key={opt.key} value={opt.key}>
-              <span className="flex min-w-0 items-center gap-2">
-                <BrowserBrandIcon family={opt.browserFamily} />
-                <span className="truncate font-medium">{opt.browserLabel}</span>
-                <span className="truncate text-muted-foreground">{opt.profileName}</span>
-                {opt.account ? (
-                  <span className="truncate text-2xs text-muted-foreground/80">
-                    · {opt.account}
-                  </span>
-                ) : null}
-              </span>
-            </SelectItem>
-          ))}
+          {serverOptions.length === 0 ? (
+            deviceOptions.map((opt) => <BrowserImportSourceItem key={opt.key} option={opt} />)
+          ) : (
+            <>
+              {deviceOptions.length > 0 ? (
+                <SelectGroup>
+                  <SelectLabel>{t('browser.import.thisDevice', 'This device')}</SelectLabel>
+                  {deviceOptions.map((opt) => (
+                    <BrowserImportSourceItem key={opt.key} option={opt} />
+                  ))}
+                </SelectGroup>
+              ) : null}
+              <SelectGroup>
+                <SelectLabel>{serverLabel}</SelectLabel>
+                {serverOptions.map((opt) => (
+                  <BrowserImportSourceItem key={opt.key} option={opt} />
+                ))}
+              </SelectGroup>
+            </>
+          )}
         </SelectContent>
       </Select>
     </div>
