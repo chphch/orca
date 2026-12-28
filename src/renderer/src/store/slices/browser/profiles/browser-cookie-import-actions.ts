@@ -65,7 +65,8 @@ export function createBrowserCookieImportActions(
       browserFamily,
       browserProfile?,
       pageRoute?,
-      sites?
+      sites?,
+      fromServer?
     ) => {
       const siteScope = sites ? { sites: [...sites] } : {}
       if (pageRoute?.kind === 'ssh') {
@@ -112,6 +113,7 @@ export function createBrowserCookieImportActions(
             ),
             browserFamily,
             browserProfile,
+            ...(fromServer ? { fromServer } : {}),
             ...siteScope
           })
           ranOnClient = clientHostResult != null

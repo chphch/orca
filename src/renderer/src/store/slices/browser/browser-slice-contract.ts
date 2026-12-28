@@ -315,7 +315,9 @@ export type BrowserSlice = {
     browserProfile?: string,
     pageRoute?: BrowserPageCookieImportRoute | null,
     /** Registrable domains (e.g. "github.com") to import; omitted imports every site. */
-    sites?: readonly string[]
+    sites?: readonly string[],
+    /** Reads the paired server's own browser; only for that server's page or profile. */
+    fromServer?: boolean
   ) => Promise<BrowserCookieImportExecutionResult>
   /** Clears every store of one host's profile: a paired server's on both machines. `pairingRevision` is the one the person confirmed. */
   clearBrowserProfileCookies: (target: {

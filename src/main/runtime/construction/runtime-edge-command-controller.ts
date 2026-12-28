@@ -154,6 +154,7 @@ const BROWSER_COMMAND_NAMES = [
   'browserProfileDetectBrowsers',
   'browserProfileImportFromBrowser',
   'browserProfileListSourceSites',
+  'browserProfileReadSourceCookies',
   'browserProfileCookieRefreshSource',
   'browserProfileRefreshCookies',
   'browserProfileClearGoogleCookies',

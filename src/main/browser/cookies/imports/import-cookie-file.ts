@@ -8,11 +8,7 @@ import {
   type RawCookieEntry,
   type ValidatedCookie
 } from '../sources/browser-cookie-validation'
-import { cookieImportTarget } from '../storage/browser-cookie-session-target'
-import { importValidatedCookies } from './import-validated-cookies'
-import { saveSessionCookiesAfterImport } from '../session-restore/browser-session-cookie-save-now'
-import { isBrowserRoutePartition } from '../../routing/partitions/browser-route-identity'
-import { browserSessionRegistry } from '../../sessions/profiles/browser-session-registry'
+import { importCookiesIntoPartition } from './import-cookies-into-partition'
 
 // Playwright's storageState wraps the list as {cookies: [...]}.
 function cookieFileEntries(parsed: unknown): unknown[] | null {
@@ -69,43 +65,5 @@ export async function importCookiesFromFile(
     return browserCookieImportFailure('fileNoValidCookies', { count: entries.length })
   }
 
-  const hasProfileLookup = typeof browserSessionRegistry.profileIdForPartition === 'function'
-  const targetProfileId = browserSessionRegistry.profileIdForPartition?.(targetPartition) ?? null
-  if (hasProfileLookup && targetProfileId === null && !isBrowserRoutePartition(targetPartition)) {
-    return browserCookieImportFailure('profileNotFound')
-  }
-  try {
-    await browserSessionRegistry.ensureSessionInitialized?.(targetPartition, {
-      waitForCookieRestore: true
-    })
-  } catch (error) {
-    if (
-      targetProfileId !== null &&
-      browserSessionRegistry.profileIdForPartition?.(targetPartition) !== targetProfileId
-    ) {
-      return browserCookieImportFailure('profileNotFound')
-    }
-    throw error
-  }
-  if (
-    targetProfileId !== null &&
-    browserSessionRegistry.profileIdForPartition?.(targetPartition) !== targetProfileId
-  ) {
-    return browserCookieImportFailure('profileNotFound')
-  }
-  const result = await importValidatedCookies(
-    validated,
-    entries.length,
-    cookieImportTarget(targetPartition),
-    targetProfileId !== null
-      ? {
-          shouldWrite: () =>
-            browserSessionRegistry.profileIdForPartition?.(targetPartition) === targetProfileId
-        }
-      : {}
-  )
-  if (result.ok && result.summary.importedCookies > 0 && options.saveSessionCookies !== false) {
-    await saveSessionCookiesAfterImport(targetPartition)
-  }
-  return result
+  return importCookiesIntoPartition(validated, entries.length, targetPartition, options)
 }

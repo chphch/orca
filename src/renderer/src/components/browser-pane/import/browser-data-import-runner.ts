@@ -87,7 +87,8 @@ export async function runBrowserDataImport(args: {
         args.option.browserFamily,
         args.option.profileDirectory,
         args.pageRoute,
-        args.sites
+        args.sites,
+        args.option.fromServer
       )
     if (cookieRes.ok) {
       const warning = summarizeCookieWarning(cookieRes.summary)
@@ -104,7 +105,13 @@ export async function runBrowserDataImport(args: {
         status: 'error',
         importedCookies: 0,
         skippedCookies: 0,
-        error: browserCookieImportFailureText(cookieRes)
+        // Advice such as "Grant Full Disk Access" is for the machine whose browser was read.
+        error: args.option.fromServer
+          ? translate('browser.import.errorOnHost', 'On {{host}}: {{error}}', {
+              host: cookieRes.executionHostLabel,
+              error: browserCookieImportFailureText(cookieRes)
+            })
+          : browserCookieImportFailureText(cookieRes)
       }
     }
     return { results: merged, historyMergedCount: nextHistoryMerged }

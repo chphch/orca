@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { FileUp, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,7 @@ import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { browserCookieImportFailureText } from '@/lib/browser/cookies/browser-cookie-import-error-copy'
 import { emitBrowserCookieImportToast } from '@/lib/browser/cookies/browser-cookie-import-toast'
+import { browserSourceOnHost } from '@/lib/browser/cookies/browser-profile-source-label'
 import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { BrowserPageCookieImportRoute } from '@/store/slices/browser/browser-slice-contract'
@@ -28,8 +29,6 @@ import { BrowserDataImportResultsCard } from './BrowserDataImportResultsCard'
 import { BrowserDataImportSourceSelect } from './BrowserDataImportSourceSelect'
 import {
   DEFAULT_BROWSER_IMPORT_SELECTION,
-  buildBrowserImportSourceOptions,
-  defaultBrowserImportSourceOption,
   effectiveImportCategories,
   failedCategoriesFromResults,
   hasAnyCategorySelected,
@@ -41,6 +40,7 @@ import {
   type DetectedImportBrowser
 } from '@/lib/browser/cookies/browser-data-import-model'
 import { runBrowserDataImport } from './browser-data-import-runner'
+import { useBrowserImportSources } from './use-browser-import-sources'
 
 const EMPTY_BROWSERS: readonly DetectedImportBrowser[] = []
 
@@ -108,12 +108,12 @@ function BrowserDataImportDialogOpen({
   const sshTargetId = route?.kind === 'ssh' ? route.sshTargetId : undefined
   const remoteHostLabel = route && route.kind !== 'local' ? route.hostLabel : null
 
-  const options = useMemo(
-    () => buildBrowserImportSourceOptions(detectedBrowsers),
-    [detectedBrowsers]
-  )
-
-  const [selectedKey, setSelectedKey] = useState<string>('')
+  const sources = useBrowserImportSources({
+    route,
+    detectedBrowsers,
+    detectedBrowsersLoaded,
+    activeProfileAccount
+  })
   const [selection, setSelection] = useState<BrowserDataImportSelection>(() => ({
     ...DEFAULT_BROWSER_IMPORT_SELECTION,
     ...initialCategories
@@ -148,11 +148,7 @@ function BrowserDataImportDialogOpen({
     void searchForBrowsers()
   }, [searchForBrowsers])
 
-  const selectedOption =
-    phase === 'importing' && activeRun
-      ? activeRun.source
-      : (options.find((opt) => opt.key === selectedKey) ??
-        defaultBrowserImportSourceOption(detectedBrowsers, options, activeProfileAccount))
+  const selectedOption = phase === 'importing' && activeRun ? activeRun.source : sources.selected
   const supportsChromium = selectedOption
     ? supportsChromiumOnlyCategories(selectedOption.browserFamily)
     : false
@@ -269,7 +265,12 @@ function BrowserDataImportDialogOpen({
               <DialogDescription>
                 {summarySource
                   ? t('browser.import.completeSubtitle', 'Summary for {{browser}}', {
-                      browser: summarySource.browserLabel
+                      browser: browserSourceOnHost(
+                        summarySource.browserLabel,
+                        summarySource.fromServer,
+                        remoteHostLabel,
+                        t
+                      )
                     })
                   : t('browser.import.completeSubtitleGeneric', 'Review the import results below')}
               </DialogDescription>
@@ -308,13 +309,14 @@ function BrowserDataImportDialogOpen({
 
             <div className="space-y-3">
               <BrowserDataImportSourceSelect
-                options={options}
+                options={sources.options}
+                serverLabel={remoteHostLabel}
                 selectedOption={selectedOption}
-                detectedBrowsersLoaded={detectedBrowsersLoaded}
+                detectedBrowsersLoaded={sources.loaded}
                 searchFailed={searchFailed}
                 onRetrySearch={() => void searchForBrowsers()}
                 disabled={phase === 'importing'}
-                onSelectKey={setSelectedKey}
+                onSelectKey={sources.select}
               />
 
               <BrowserDataImportCategoryList
@@ -323,6 +325,7 @@ function BrowserDataImportDialogOpen({
                 supportsChromium={supportsChromium}
                 cookiesOnlyRemote={cookiesOnlyRemote}
                 cookiesHostLabel={remoteHostLabel}
+                cookiesFromHost={selectedOption?.fromServer === true}
                 importing={phase === 'importing'}
                 effectiveSelection={effectiveSelection}
                 activeCategories={activeCategories}
@@ -334,7 +337,7 @@ function BrowserDataImportDialogOpen({
                     <BrowserCookieImportSitePicker
                       key={selectedOption.key}
                       source={selectedOption}
-                      environmentId={route?.kind === 'remote-runtime' ? route.environmentId : null}
+                      environmentId={sources.siteListEnvironmentId(selectedOption)}
                       siteScope={siteScope}
                       disabled={phase === 'importing'}
                     />
