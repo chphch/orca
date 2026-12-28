@@ -241,6 +241,8 @@ export type BrowserApi = {
     args: BrowserClientHostCookieImportArgs & {
       browserFamily: string
       browserProfile?: string
+      /** Reads the server's own browser instead of one on this desktop. */
+      fromServer?: boolean
       sites?: string[]
     }
   ) => Promise<BrowserCookieImportResult | null>

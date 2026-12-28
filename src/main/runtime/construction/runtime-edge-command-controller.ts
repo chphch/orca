@@ -16,7 +16,10 @@ import {
 } from './lazy-edge-command-bindings'
 
 type PublicMethods<T> = Pick<T, keyof T>
-type BrowserSurface = Omit<PublicMethods<RuntimeBrowserCommands>, 'browserScreencast'> & {
+type BrowserSurface = Omit<
+  PublicMethods<RuntimeBrowserCommands>,
+  'browserScreencast' | 'browserProfileReadSourceCookies'
+> & {
   browserScreencast(
     params: Parameters<RuntimeBrowserCommands['browserScreencast']>[0],
     options: {

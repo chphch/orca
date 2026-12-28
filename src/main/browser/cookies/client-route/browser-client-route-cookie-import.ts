@@ -19,6 +19,7 @@ import { validateBrowserRouteProfile } from '../../routing/sessions/browser-rout
 import { BrowserClientProfileMetadata } from '../../../../shared/browser/client-hosting/browser-client-profile-switch-protocol'
 import { getPairedRuntimeBrowserClientRouteIdentity } from '../../client-hosts/lifecycle/paired-runtime-browser-client-host-state'
 import type { CookieImportOptions } from '../imports/cookie-import-contracts'
+import { pairedServerCookieImportSource } from './paired-server-cookie-source'
 import { browserClientPageCookieJar } from '../../client-pages/lifecycle/browser-client-page-cookie-jars'
 
 type ClientRouteCookieImportTarget = {
@@ -33,6 +34,8 @@ type ClientRouteCookieImportTarget = {
 export type ClientRouteCookieImportRequest = ClientRouteCookieImportTarget & {
   browserFamily: string
   browserProfile?: string
+  /** Reads the paired server's own browser instead of one on this desktop. */
+  fromServer?: boolean
   cookieImportOptions?: CookieImportOptions
 }
 
@@ -40,7 +43,16 @@ export type ClientRouteCookieImportRequest = ClientRouteCookieImportTarget & {
 export async function importCookiesIntoClientRoutePartition(
   request: ClientRouteCookieImportRequest
 ): Promise<BrowserCookieImportResult | null> {
-  return importIntoClientRoutePartition(request, async () => browserCookieImportSource(request))
+  return importIntoClientRoutePartition(request, () =>
+    request.fromServer
+      ? pairedServerCookieImportSource({
+          environmentId: request.environmentId,
+          browserFamily: request.browserFamily,
+          browserProfile: request.browserProfile,
+          sites: request.cookieImportOptions?.sites
+        })
+      : browserCookieImportSource(request)
+  )
 }
 
 /** Null when this desktop does not host the environment's pages; a remote file is never read. */
