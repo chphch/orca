@@ -1,7 +1,8 @@
 import type { ManagedBrowserProfileOwner } from '#shared/browser/profiles/browser-profile-scope'
 import {
   BROWSER_GOOGLE_COOKIE_CLEAR_CAPABILITY,
-  BROWSER_PROFILE_COOKIE_CLEAR_CAPABILITY
+  BROWSER_PROFILE_COOKIE_CLEAR_CAPABILITY,
+  BROWSER_SOURCE_COOKIE_READ_RUNTIME_CAPABILITY
 } from '#shared/browser/runtime/browser-runtime-capabilities'
 import type {
   RuntimeBrowserCommandsFactoryOptions,
@@ -109,7 +110,8 @@ export function backendBrowserServices(
     },
     supportsEngineCapability: (capability) =>
       capability === BROWSER_GOOGLE_COOKIE_CLEAR_CAPABILITY ||
-      capability === BROWSER_PROFILE_COOKIE_CLEAR_CAPABILITY
+      capability === BROWSER_PROFILE_COOKIE_CLEAR_CAPABILITY ||
+      capability === BROWSER_SOURCE_COOKIE_READ_RUNTIME_CAPABILITY
   }
 }
 
