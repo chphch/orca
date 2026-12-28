@@ -152,7 +152,11 @@ async function detectChromiumBrowser(
     return null
   }
   const requireCookies = options?.requireCookies !== false
-  const { profiles: candidates, preferredDirectories } = discoverChromiumProfiles(root)
+  const {
+    profiles: candidates,
+    preferredDirectories,
+    privacyDenied
+  } = discoverChromiumProfiles(root)
   const probed = await Promise.all(
     candidates.map(async (profile) => {
       const profileDir = join(root, profile.directory)
@@ -180,7 +184,17 @@ async function detectChromiumBrowser(
     (entry) => entry.cookiesPath !== null || entry.hasLoginData || entry.hasOtherData
   )
   if (requireCookies ? withCookies.length === 0 : eligibleEntries.length === 0) {
-    return null
+    // Still offered, so choosing it says what macOS needs; left out, it would look uninstalled.
+    return privacyDenied
+      ? {
+          family: browser.family,
+          label: browser.label,
+          cookiesPath: join(root, candidates[0].directory, 'Cookies'),
+          profiles: candidates,
+          selectedProfile: candidates[0].directory,
+          privacyDenied
+        }
+      : null
   }
   const defaultEntry = pickPreferredEntry(
     withCookies.length > 0 ? withCookies : eligibleEntries,
