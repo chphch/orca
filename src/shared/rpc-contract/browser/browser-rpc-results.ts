@@ -1,5 +1,6 @@
 import type { BrowserCookieRefreshSource } from '../../browser/cookies/browser-cookie-refresh'
 import type { BrowserCookieSourceSitesResult } from '../../browser/cookies/browser-cookie-source-sites'
+import type { BrowserSourceCookiesResult } from '../../browser/cookies/browser-source-cookies'
 import type { GoogleCookieClearResult } from '../../browser/cookies/browser-google-cookie-clear'
 import type {
   BrowserBackResult,
@@ -34,6 +35,7 @@ export type BrowserRpcResults = {
   'browser.profileImportSitesFromBrowser': BrowserProfileImportFromBrowserResult
   'browser.profileList': BrowserProfileListResult
   'browser.profileListSourceSites': BrowserCookieSourceSitesResult
+  'browser.profileReadSourceCookies': BrowserSourceCookiesResult
   'browser.profileRefreshCookies': BrowserProfileImportFromBrowserResult
   'browser.readImage': BrowserReadImageResult
   'browser.readPrintPdf': BrowserReadPrintPdfResult

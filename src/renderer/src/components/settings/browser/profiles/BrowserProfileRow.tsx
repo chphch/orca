@@ -8,10 +8,10 @@ import type {
 import { Button } from '../../../ui/button'
 import type { BrowserSshPageCookieImportRoute } from '@/store/slices/browser/browser-slice-contract'
 import { useAppStore } from '../../../../store/index'
-import { BROWSER_FAMILY_LABELS } from '../../../../../../shared/browser/browser-family-labels'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { useTranslate } from '@/i18n/use-translate'
 import { formatCookieRefreshSourceLabel } from '@/lib/browser/cookies/browser-cookie-refresh'
+import { browserProfileSourceLabel } from '@/lib/browser/cookies/browser-profile-source-label'
 import { translateBrowserSessionProfileLabel } from '@/lib/browser/profiles/browser-session-profile-label'
 import { useBrowserCookieRefresh } from '../../../browser-pane/assemble-chrome/profile-routing/use-browser-cookie-refresh'
 import { BrowserDataImportDialog } from '../../../browser-pane/import/BrowserDataImportDialog'
@@ -87,7 +87,11 @@ export function BrowserProfileRow({
       })
     }
     return profile.source
-      ? `${BROWSER_FAMILY_LABELS[profile.source.browserFamily] ?? profile.source.browserFamily}${profile.source.profileName ? ` (${profile.source.profileName})` : ''}`
+      ? browserProfileSourceLabel(
+          profile.source,
+          destinationRoute && destinationRoute.kind !== 'local' ? destinationRoute.hostLabel : null,
+          t
+        )
       : t('auto.components.settings.BrowserProfileRow.796d846483', 'No cookies imported')
   })()
 

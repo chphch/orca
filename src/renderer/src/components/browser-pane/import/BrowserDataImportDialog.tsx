@@ -41,6 +41,7 @@ import {
   type DetectedImportBrowser
 } from '@/lib/browser/cookies/browser-data-import-model'
 import { runBrowserDataImport } from './browser-data-import-runner'
+import { useServerImportBrowsers } from './use-server-import-browsers'
 
 const EMPTY_BROWSERS: readonly DetectedImportBrowser[] = []
 
@@ -108,9 +109,28 @@ function BrowserDataImportDialogOpen({
   const sshTargetId = route?.kind === 'ssh' ? route.sshTargetId : undefined
   const remoteHostLabel = route && route.kind !== 'local' ? route.hostLabel : null
 
-  const options = useMemo(
+  // Settings already lists the server's own browsers unless this desktop hosts its pages.
+  const storeListsDesktop = useAppStoreKey(
+    'detectedBrowsersHost',
+    (listedHost) => listedHost?.machine === 'client'
+  )
+  const serverEnvironmentId =
+    route?.kind === 'client-host' || (route?.kind === 'remote-runtime' && storeListsDesktop)
+      ? route.environmentId
+      : null
+  const server = useServerImportBrowsers(serverEnvironmentId)
+
+  const deviceOptions = useMemo(
     () => buildBrowserImportSourceOptions(detectedBrowsers),
     [detectedBrowsers]
+  )
+  const serverOptions = useMemo(
+    () => buildBrowserImportSourceOptions(server.browsers, 'server'),
+    [server.browsers]
+  )
+  const options = useMemo(
+    () => [...deviceOptions, ...serverOptions],
+    [deviceOptions, serverOptions]
   )
 
   const [selectedKey, setSelectedKey] = useState<string>('')
@@ -152,7 +172,8 @@ function BrowserDataImportDialogOpen({
     phase === 'importing' && activeRun
       ? activeRun.source
       : (options.find((opt) => opt.key === selectedKey) ??
-        defaultBrowserImportSourceOption(detectedBrowsers, options, activeProfileAccount))
+        defaultBrowserImportSourceOption(detectedBrowsers, deviceOptions, activeProfileAccount) ??
+        defaultBrowserImportSourceOption(server.browsers, serverOptions, activeProfileAccount))
   const supportsChromium = selectedOption
     ? supportsChromiumOnlyCategories(selectedOption.browserFamily)
     : false
@@ -269,7 +290,12 @@ function BrowserDataImportDialogOpen({
               <DialogDescription>
                 {summarySource
                   ? t('browser.import.completeSubtitle', 'Summary for {{browser}}', {
-                      browser: summarySource.browserLabel
+                      browser: summarySource.fromServer
+                        ? t('browser.import.sourceOnHost', '{{source}} on {{host}}', {
+                            source: summarySource.browserLabel,
+                            host: remoteHostLabel
+                          })
+                        : summarySource.browserLabel
                     })
                   : t('browser.import.completeSubtitleGeneric', 'Review the import results below')}
               </DialogDescription>
@@ -309,8 +335,9 @@ function BrowserDataImportDialogOpen({
             <div className="space-y-3">
               <BrowserDataImportSourceSelect
                 options={options}
+                serverLabel={remoteHostLabel}
                 selectedOption={selectedOption}
-                detectedBrowsersLoaded={detectedBrowsersLoaded}
+                detectedBrowsersLoaded={detectedBrowsersLoaded && !server.searching}
                 searchFailed={searchFailed}
                 onRetrySearch={() => void searchForBrowsers()}
                 disabled={phase === 'importing'}
@@ -323,6 +350,7 @@ function BrowserDataImportDialogOpen({
                 supportsChromium={supportsChromium}
                 cookiesOnlyRemote={cookiesOnlyRemote}
                 cookiesHostLabel={remoteHostLabel}
+                cookiesFromHost={selectedOption?.fromServer === true}
                 importing={phase === 'importing'}
                 effectiveSelection={effectiveSelection}
                 activeCategories={activeCategories}
@@ -334,7 +362,13 @@ function BrowserDataImportDialogOpen({
                     <BrowserCookieImportSitePicker
                       key={selectedOption.key}
                       source={selectedOption}
-                      environmentId={route?.kind === 'remote-runtime' ? route.environmentId : null}
+                      environmentId={
+                        selectedOption.fromServer
+                          ? serverEnvironmentId
+                          : route?.kind === 'remote-runtime'
+                            ? route.environmentId
+                            : null
+                      }
                       siteScope={siteScope}
                       disabled={phase === 'importing'}
                     />

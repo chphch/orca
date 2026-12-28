@@ -19,6 +19,8 @@ type BrowserDataImportCategoryListProps = {
   supportsChromium: boolean
   cookiesOnlyRemote: boolean
   cookiesHostLabel: string | null
+  /** The cookies come from that host's own browser. */
+  cookiesFromHost: boolean
   importing: boolean
   effectiveSelection: BrowserDataImportSelection
   activeCategories: BrowserDataImportSelection
@@ -34,6 +36,7 @@ export function BrowserDataImportCategoryList({
   supportsChromium,
   cookiesOnlyRemote,
   cookiesHostLabel,
+  cookiesFromHost,
   importing,
   effectiveSelection,
   activeCategories,
@@ -101,9 +104,15 @@ export function BrowserDataImportCategoryList({
                     id={`${switchId}-host`}
                     className="block truncate text-2xs text-muted-foreground"
                   >
-                    {t('browser.import.cookiesHost', 'Imports into {{host}}', {
-                      host: cookiesHostLabel
-                    })}
+                    {cookiesFromHost
+                      ? t(
+                          'browser.import.cookiesFromHost',
+                          'Copies logins from {{host}} to this device',
+                          { host: cookiesHostLabel }
+                        )
+                      : t('browser.import.cookiesHost', 'Imports into {{host}}', {
+                          host: cookiesHostLabel
+                        })}
                   </span>
                 ) : null}
               </div>
