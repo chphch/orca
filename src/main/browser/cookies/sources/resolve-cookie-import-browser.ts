@@ -22,6 +22,9 @@ export async function resolveCookieImportBrowser(request: {
   if (!detected) {
     return browserCookieImportFailure('browserNotFound')
   }
+  if (detected.privacyDenied) {
+    return browserCookieImportFailure('macFullDiskAccess', { browser: detected.label })
+  }
   if (!request.browserProfile || request.browserProfile === detected.selectedProfile) {
     return detected
   }
