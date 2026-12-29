@@ -30,6 +30,8 @@ type RegistryEntry = {
   /** The GOP outgrew its bound, so no later viewer can decode this stream until its next keyframe. */
   gopLost: boolean
   subscribers: Set<ScrcpyVideoSubscriber>
+  /** The subscribers that stream to a paired desktop. */
+  remoteSubscribers: Set<ScrcpyVideoSubscriber>
   close: () => void
   control?: ScrcpyControlTarget
 }
@@ -40,6 +42,7 @@ class ScrcpyVideoRegistry {
   register(deviceId: string, close: () => void): void {
     this.entries.set(deviceId, {
       subscribers: new Set(),
+      remoteSubscribers: new Set(),
       gop: [],
       gopBytes: 0,
       gopLost: false,
@@ -94,7 +97,11 @@ class ScrcpyVideoRegistry {
     }
   }
 
-  subscribe(deviceId: string, subscriber: ScrcpyVideoSubscriber): () => void {
+  subscribe(
+    deviceId: string,
+    subscriber: ScrcpyVideoSubscriber,
+    { remote = false }: { remote?: boolean } = {}
+  ): () => void {
     // Only a new session can give this viewer a keyframe.
     if (this.entries.get(deviceId)?.gopLost) {
       this.stop(deviceId)
@@ -114,7 +121,13 @@ class ScrcpyVideoRegistry {
       subscriber({ type: 'frame', frame })
     }
     entry.subscribers.add(subscriber)
-    return () => entry.subscribers.delete(subscriber)
+    if (remote) {
+      entry.remoteSubscribers.add(subscriber)
+    }
+    return () => {
+      entry.subscribers.delete(subscriber)
+      entry.remoteSubscribers.delete(subscriber)
+    }
   }
 
   stop(deviceId: string): void {
@@ -134,9 +147,10 @@ class ScrcpyVideoRegistry {
     return this.entries.has(deviceId)
   }
 
-  /** True while a pane is showing the device's video. */
+  /** True while a pane on this computer is showing the device's video. */
   isWatched(deviceId: string): boolean {
-    return (this.entries.get(deviceId)?.subscribers.size ?? 0) > 0
+    const entry = this.entries.get(deviceId)
+    return entry !== undefined && entry.subscribers.size > entry.remoteSubscribers.size
   }
 }
 

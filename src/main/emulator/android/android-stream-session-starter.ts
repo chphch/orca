@@ -3,6 +3,7 @@ import { scrcpyVideoRegistry } from '../scrcpy-video-registry'
 import { androidHostClipboard } from './android-host-clipboard'
 import type { AndroidCommandRunner } from './android-command-runner'
 import type { AndroidSdkPaths } from './android-sdk-discovery'
+import { servePairedScrcpyStream, type PairedScrcpyServer } from './paired-scrcpy-stream'
 import { ScrcpyStreamSession } from './scrcpy-stream-session'
 
 export type AndroidStreamHandle = { close: () => void }
@@ -33,9 +34,13 @@ export const startAndroidStreamSession: StartAndroidStream = async ({
   maxSize
 }) => {
   let session: ScrcpyStreamSession | null = null
+  let pairedServer: PairedScrcpyServer | null = null
   const hostClipboard = androidHostClipboard()
   // Register before startup so early config/keyframes enter the replay cache.
-  scrcpyVideoRegistry.register(serial, () => session?.close())
+  scrcpyVideoRegistry.register(serial, () => {
+    session?.close()
+    pairedServer?.close()
+  })
   try {
     session = await ScrcpyStreamSession.start(
       {
@@ -66,15 +71,26 @@ export const startAndroidStreamSession: StartAndroidStream = async ({
         }
       }
     )
+    scrcpyVideoRegistry.attachControl(serial, session)
+    pairedServer = await servePairedScrcpyStream(serial)
+    if (!scrcpyVideoRegistry.has(serial)) {
+      pairedServer.close()
+      throw new Error('The Android video stream ended while it was starting.')
+    }
   } catch (error) {
     scrcpyVideoRegistry.stop(serial)
     throw error
   }
-  scrcpyVideoRegistry.attachControl(serial, session)
 
   let closed = false
   return {
-    info: androidStreamSessionInfo(serial),
+    info: {
+      deviceUdid: serial,
+      streamUrl: `scrcpy://${serial}`,
+      wsUrl: pairedServer.url,
+      streamCodec: 'h264',
+      backend: 'android'
+    },
     handle: {
       close: () => {
         if (closed) {
@@ -85,15 +101,5 @@ export const startAndroidStreamSession: StartAndroidStream = async ({
         scrcpyVideoRegistry.stop(serial)
       }
     }
-  }
-}
-
-export function androidStreamSessionInfo(serial: string): EmulatorSessionInfo {
-  return {
-    deviceUdid: serial,
-    streamUrl: `scrcpy://${serial}`,
-    wsUrl: '',
-    streamCodec: 'h264',
-    backend: 'android'
   }
 }
