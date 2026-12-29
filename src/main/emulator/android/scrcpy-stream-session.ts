@@ -32,6 +32,8 @@ const DEVICE_NAME_BYTES = 64
 const DUMMY_BYTE = 1
 const DYNAMIC_FORWARD_PORT = 0
 const SERVER_LOG_TAIL_BYTES = 16 * 1024
+// 30 s: an emulator on a busy disk took over 10 s to start the server. One that exits fails at once.
+const MAX_VIDEO_SOCKET_ATTEMPTS = 300
 
 export type ScrcpyStreamCallbacks = {
   onMeta: (meta: ScrcpyVideoMeta) => void
@@ -190,7 +192,7 @@ export class ScrcpyStreamSession implements ScrcpyControlTarget {
       }
       settled = true
       socket.destroy()
-      if (attempt >= 100) {
+      if (attempt >= MAX_VIDEO_SOCKET_ATTEMPTS) {
         emulatorProbeError('scrcpy.socket.fail', new Error('no data'), { attempt })
         this.fail('scrcpy video stream did not start')
         return

@@ -23,6 +23,8 @@ export const EMULATOR_KEYBOARD_CONTROLS_CAPABILITY = 'emulator.keyboard-controls
 export const EMULATOR_ADD_FILE_CAPABILITY = 'emulator.add-file.v1' as const
 /** emulator.repairInput: confirmed restart of a simulator's input services. */
 export const EMULATOR_REPAIR_INPUT_CAPABILITY = 'emulator.repair-input.v1' as const
+/** An Android session's wsUrl streams it to a paired desktop; older servers can only show it on the host. */
+export const EMULATOR_ANDROID_STREAM_CAPABILITY = 'emulator.android-stream.v1' as const
 export const EMULATOR_RUNTIME_CAPABILITIES = [
   EMULATOR_OPENING_PREFERENCES_CAPABILITY,
   EMULATOR_SHUTDOWN_ACTIVE_DEVICE_CAPABILITY,
@@ -35,5 +37,6 @@ export const EMULATOR_RUNTIME_CAPABILITIES = [
   EMULATOR_DEVICE_ACTIONS_CAPABILITY,
   EMULATOR_KEYBOARD_CONTROLS_CAPABILITY,
   EMULATOR_ADD_FILE_CAPABILITY,
-  EMULATOR_REPAIR_INPUT_CAPABILITY
+  EMULATOR_REPAIR_INPUT_CAPABILITY,
+  EMULATOR_ANDROID_STREAM_CAPABILITY
 ] as const

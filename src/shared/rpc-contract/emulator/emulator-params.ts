@@ -210,8 +210,8 @@ export const AttachParams = lazyZodSchema(() =>
     userInitiated: z.boolean().optional(),
     gpu: z.enum(ANDROID_GPU_MODES).optional(),
     device: z.string().optional(),
-    /** Only devices of this backend: a paired desktop can show a server's iOS simulators, not its
-     *  Android emulators. Older servers drop it, so their callers still check what attached. */
+    /** Only devices of this backend: a paired desktop asks a server without `emulator.android-stream`
+     *  for iOS only. Older servers drop it, so their callers still check what attached. */
     backend: z.enum(['ios', 'android']).optional(),
     worktree: z.string().optional(),
     focus: z.boolean().optional(),

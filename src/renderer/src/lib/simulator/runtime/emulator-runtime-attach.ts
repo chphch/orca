@@ -3,6 +3,7 @@ import { useAppStore } from '@/store/index'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { runtimeEnvironmentSupportsCapability } from '@/runtime/rpc/compatibility/runtime-capability-proof'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
+import { EMULATOR_ANDROID_STREAM_CAPABILITY } from '#shared/remote-runtime/protocol/emulator-runtime-capabilities'
 import { NETWORK_PORT_FORWARD_RUNTIME_CAPABILITY } from '#shared/remote-runtime/protocol/workspace-ports-runtime-capabilities'
 import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import { isLoopbackBrowserUrl } from '#shared/browser/navigation/loopback-browser-url'
@@ -27,7 +28,7 @@ function serverLabel(environmentId: string): string {
   )
 }
 
-/** Android on a paired server streams over scrcpy, which has no port to forward here yet. */
+/** A server too old to stream its Android devices to a paired desktop. */
 function serverAndroidUnsupportedError(environmentId: string): Error {
   return new Error(
     translate(
@@ -37,6 +38,9 @@ function serverAndroidUnsupportedError(environmentId: string): Error {
     )
   )
 }
+
+const streamsAndroid = (environmentId: string): Promise<boolean> =>
+  runtimeEnvironmentSupportsCapability(environmentId, EMULATOR_ANDROID_STREAM_CAPABILITY)
 
 async function assertServerStreamForwardable(environmentId: string): Promise<void> {
   const supported =
@@ -138,13 +142,19 @@ async function forwardServerStreamInfo(
     url.port = String(entry.localPort)
     return url.toString()
   }
+  // An Android device's one socket carries its picture and input; its forward names the device here.
+  const forwardAndroid = async (): Promise<(string | undefined)[]> => {
+    const socket = await forward(info.wsUrl)
+    if (!socket) {
+      throw serverAndroidUnsupportedError(environmentId)
+    }
+    return [`scrcpy://${socket}`]
+  }
   const stream = workspaceStream(worktreeId)
   try {
-    const [streamUrl, url, wsUrl] = await Promise.all([
-      forward(info.streamUrl),
-      forward(info.url),
-      forward(info.wsUrl)
-    ])
+    const [streamUrl, url, wsUrl] = scrcpyDeviceIdFromStreamUrl(info.streamUrl)
+      ? await forwardAndroid()
+      : await Promise.all([forward(info.streamUrl), forward(info.url), forward(info.wsUrl)])
     if (stream.generation !== generation) {
       // A newer attach owns this workspace's stream; this result is discarded, never dialed.
       endStreamSession(session)
@@ -203,16 +213,17 @@ export function releaseEmulatorStream(worktreeId: string, session?: string): voi
   endStreamSession(accepted.session)
 }
 
-/** Refuses a server's Android device before anything stops or boots: its picture can't reach here. */
-export function assertEmulatorDeviceShownHere(
+/** Refuses an older server's Android device before anything stops or boots: its picture can't reach here. */
+export async function assertEmulatorDeviceShownHere(
   target: RuntimeClientTarget,
   devices: readonly SimulatorDeviceRow[],
   device: string | undefined
-): void {
+): Promise<void> {
   if (
     target.kind === 'environment' &&
     device &&
-    devices.some((d) => d.backend === 'android' && (d.udid === device || d.name === device))
+    devices.some((d) => d.backend === 'android' && (d.udid === device || d.name === device)) &&
+    !(await streamsAndroid(target.environmentId))
   ) {
     throw serverAndroidUnsupportedError(target.environmentId)
   }
@@ -229,6 +240,7 @@ export async function attachEmulatorOnRuntime(
   }
   // Checked first, so a server that can't stream here never boots a simulator for this pane.
   await assertServerStreamForwardable(target.environmentId)
+  const android = await streamsAndroid(target.environmentId)
   const stream = workspaceStream(worktreeId)
   const generation = ++stream.generation
   // Only the latest attach may close the stream it replaces.
@@ -240,7 +252,7 @@ export async function attachEmulatorOnRuntime(
   const result: EmulatorPaneAttachResult = await callRuntimeRpc(
     target,
     'emulator.attach',
-    { ...params, backend: 'ios', worktree: worktreeId },
+    { ...params, ...(android ? {} : { backend: 'ios' }), worktree: worktreeId },
     // A cold simulator boot on the server takes far longer than an ordinary call.
     { timeoutMs: EMULATOR_ATTACH_RPC_TIMEOUT_MS }
   ).catch((error: unknown) => {
@@ -258,16 +270,14 @@ export async function attachEmulatorOnRuntime(
     }
     return result
   }
-  if (!scrcpyDeviceIdFromStreamUrl(result.info.streamUrl)) {
-    // The server now runs this desktop's session, whether or not its stream reaches here.
-    stream.startedHere = result.info.deviceUdid ?? result.info.device ?? ''
-  }
-  if (scrcpyDeviceIdFromStreamUrl(result.info.streamUrl)) {
+  if (!android && scrcpyDeviceIdFromStreamUrl(result.info.streamUrl)) {
     // A server older than the backend filter handed back Android. It may be an agent's session, so
     // it is left running.
     replaced(result.info.deviceUdid)
     throw serverAndroidUnsupportedError(target.environmentId)
   }
+  // The server now runs this desktop's session, whether or not its stream reaches here.
+  stream.startedHere = result.info.deviceUdid ?? result.info.device ?? ''
   return {
     ...result,
     info: await forwardServerStreamInfo(target.environmentId, worktreeId, result.info, generation)
