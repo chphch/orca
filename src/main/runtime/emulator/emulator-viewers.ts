@@ -37,7 +37,8 @@ export function emulatorViewerOf(
 function sessionPorts(info: EmulatorSessionInfo): number[] {
   return [info.streamUrl, info.wsUrl, info.axUrl].flatMap((raw) => {
     try {
-      const port = raw ? Number(new URL(raw).port) : 0
+      // scrcpy://127.0.0.1:5585 names a device, whose adb port no one may forward.
+      const port = raw && !raw.startsWith('scrcpy:') ? Number(new URL(raw).port) : 0
       return port > 0 ? [port] : []
     } catch {
       return []

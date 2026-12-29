@@ -1,11 +1,7 @@
 import type { EmulatorSessionInfo } from '../emulator-types'
 import type { AndroidSdkPaths } from './android-sdk-discovery'
 import type { AndroidCommandRunner } from './android-command-runner'
-import {
-  androidStreamSessionInfo,
-  type AndroidStreamHandle,
-  type StartAndroidStream
-} from './android-stream-session-starter'
+import type { AndroidStreamHandle, StartAndroidStream } from './android-stream-session-starter'
 import { scrcpyVideoRegistry } from '../scrcpy-video-registry'
 
 export type AndroidStreamControllerDeps = {
@@ -18,7 +14,10 @@ export type AndroidStreamControllerDeps = {
 
 // Deduplicate starts so racing attaches cannot launch competing scrcpy servers.
 export class AndroidStreamController {
-  private readonly handles = new Map<string, AndroidStreamHandle>()
+  private readonly streams = new Map<
+    string,
+    { info: EmulatorSessionInfo; handle: AndroidStreamHandle }
+  >()
   private readonly starts = new Map<string, Promise<EmulatorSessionInfo>>()
 
   constructor(private readonly deps: AndroidStreamControllerDeps) {}
@@ -38,27 +37,25 @@ export class AndroidStreamController {
   }
 
   private async begin(serial: string): Promise<EmulatorSessionInfo> {
-    if (this.handles.has(serial) && scrcpyVideoRegistry.has(serial)) {
-      return androidStreamSessionInfo(serial)
+    const running = this.streams.get(serial)
+    if (running && scrcpyVideoRegistry.has(serial)) {
+      return running.info
     }
-    this.handles.delete(serial)
+    this.streams.delete(serial)
     const jarPath = await this.deps.ensureJar()
-    const { info, handle } = await this.deps.startStreamSession({
+    const stream = await this.deps.startStreamSession({
       runner: this.deps.runner,
       sdk: this.deps.sdk(),
       serial,
       jarPath,
       maxSize: this.deps.maxSize
     })
-    this.handles.set(serial, handle)
-    return info
+    this.streams.set(serial, stream)
+    return stream.info
   }
 
   stop(serial: string): void {
-    const handle = this.handles.get(serial)
-    if (handle) {
-      handle.close()
-      this.handles.delete(serial)
-    }
+    this.streams.get(serial)?.handle.close()
+    this.streams.delete(serial)
   }
 }
