@@ -103,7 +103,7 @@ export function EmulatorDeviceFrame({
   const canInteract = isLive && !loading && !streamError
   const scrcpyDeviceId = scrcpyDeviceIdFromStreamUrl(previewUrl)
   const controlStream = useEmulatorControlStream(
-    wsUrl,
+    scrcpyDeviceId ? undefined : wsUrl,
     canInteract,
     scrcpyDeviceId,
     reportedOrientationRef

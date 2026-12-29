@@ -9,7 +9,8 @@ import {
   watchSimulatorClipboard
 } from '../../emulator/simulator-host-clipboard'
 import { isTrustedClipboardSender } from '../../window/clipboard/clipboard-ipc-sender-trust'
-import { pairedForwardAvccUrl } from '../../emulator/paired-emulator-video-url'
+import { isPairedForwardUrl, pairedForwardAvccUrl } from '../../emulator/paired-emulator-video-url'
+import { connectPairedScrcpyStream } from '../../emulator/android/paired-scrcpy-stream'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { abortWhenRendererGone } from '../renderer-requests/renderer-lifetime-abort'
 
@@ -121,6 +122,10 @@ export function registerEmulatorVideoStreamHandlers(
           }
           return
         }
+        const paired = isPairedForwardUrl(args.deviceId, 'ws:')
+        if (paired) {
+          connectPairedScrcpyStream(args.deviceId)
+        }
         const unsubscribe = scrcpyVideoRegistry.subscribe(args.deviceId, (videoEvent) => {
           if (owner.isDestroyed()) {
             return
@@ -146,7 +151,12 @@ export function registerEmulatorVideoStreamHandlers(
             })
           }
         })
-        pendingSubscription.unsubscribe = unsubscribe
+        pendingSubscription.unsubscribe = () => {
+          unsubscribe()
+          if (paired && !scrcpyVideoRegistry.isWatched(args.deviceId)) {
+            scrcpyVideoRegistry.stop(args.deviceId)
+          }
+        }
       }, 0)
       return { streamId }
     }

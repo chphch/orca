@@ -23,7 +23,7 @@ export type RuntimeEmulatorAttachParams = {
   device?: string
   /** Renderer for an AVD this attach boots; absent follows the host's setting. */
   gpu?: AndroidGpuMode
-  /** Only devices of this backend; a paired desktop shows a server's iOS simulators only. */
+  /** Only devices of this backend; older paired desktops show a server's iOS simulators only. */
   backend?: EmulatorBackendKind
   worktree?: string
   focus?: boolean

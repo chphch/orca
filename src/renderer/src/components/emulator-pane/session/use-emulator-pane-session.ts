@@ -179,7 +179,10 @@ export function useEmulatorPaneSession({
           deviceTarget ||
           (!automatic ? (selectedUdid ?? configuredDefaultUdid ?? undefined) : undefined)
         requestedTarget = target
-        assertEmulatorDeviceShownHere(runtimeTarget, list, target)
+        await assertEmulatorDeviceShownHere(runtimeTarget, list, target)
+        if (request !== attachRequestRef.current) {
+          return false
+        }
         if (target) {
           setSelectedUdid(target)
         }
