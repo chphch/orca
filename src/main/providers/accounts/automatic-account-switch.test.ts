@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import type { CodexManagedAccount } from '#shared/agent-accounts/managed-account-types'
+import { getObservedAccountUsage } from '#shared/agent-usage/rate-limits/account-usage-observations'
 import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { installClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import {
@@ -20,6 +21,8 @@ import { eventually } from '../../native-chat/agent-session-wire/host/testing/st
 import { createRenewalRig, HOUR, NOW } from './automatic-switch-renewal.test-fixture'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
 import { fetchInactiveClaudeAccountUsage } from '../../rate-limits/providers/claude/claude-managed-account-usage'
+import { recordClaudeHttpDenialSync } from '../../rate-limits/providers/claude/claude-usage-holds'
+import { makeClaudeUsageResult } from '../../rate-limits/providers/claude/claude-usage-result'
 import { fetchCodexRateLimits } from '../../rate-limits/providers/codex/codex-fetcher'
 import { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import {
@@ -477,6 +480,91 @@ it.each(['room', 'fresh', 'elapsed', 'failed', 'late', 'manual'] as const)(
     }
   }
 )
+
+it.each([
+  ['moves to the one with room', { b: 100, c: 10 }, 'c', 'helped'],
+  ['keeps the saved order when none can be read', {}, 'b', 'no_help']
+] as const)(
+  'asks about accounts it knows nothing of before moving, and %s',
+  async (_, used: Partial<Record<string, number>>, movedTo, reread) => {
+    const root = mkdtempSync(join(tmpdir(), 'orca-read-before-'))
+    const rateLimits = new RateLimitService()
+    try {
+      const { accounts, settings, transcriptPath } = makeCodexFixture(root, ['a', 'b', 'c'])
+      rateLimits.setProviderUsagePolicyResolver(() => 'enabled')
+      rateLimits.setInactiveCodexAccountsResolver(() =>
+        accounts.slice(1).map(({ id, managedHomePath }) => ({
+          id,
+          readingAccount: { accountId: id, runtime: 'host', wslDistro: null },
+          resolveHome: () => ({ kind: 'ready', managedHomePath })
+        }))
+      )
+      const { makeReading } = await import('./automatic-switch.test-fixture')
+      vi.mocked(fetchCodexRateLimits).mockImplementation(async (options) => {
+        const id = options!.readingAccount!.accountId!
+        const percent = used[id]
+        if (percent === undefined) {
+          throw new Error('offline')
+        }
+        return makeReading('codex', id, { weekly: [percent, NOW + HOUR], updatedAt: NOW })
+      })
+      const outcome = await switchAccountAfterLimit(
+        {
+          provider: 'codex',
+          cuts: [makeCut(accounts[0].managedHomePath, 'stop', NOW)],
+          isCurrent: () => true,
+          commitAtCut: (_cut, run) => run()
+        },
+        {
+          lane: MANAGED_ACCOUNT_LANES.codex,
+          settings: () => settings,
+          saveState: (patch) => void Object.assign(settings, patch),
+          rateLimits,
+          launchEnv: () => ({}),
+          launchHome: async () => ({ variable: 'CODEX_HOME', path: accounts[0].managedHomePath }),
+          transcript: async () => transcriptPath,
+          canPrepare: () => true,
+          now: () => NOW,
+          select: async (id, commit) => (commit(() => true), { activeAccountId: id })
+        }
+      )
+      expect(fetchCodexRateLimits).toHaveBeenCalledTimes(2)
+      expect(outcome).toMatchObject({ movedTo: `${movedTo}@example.test`, reread })
+    } finally {
+      rateLimits.stop()
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+)
+
+it('reads on past a Claude login that is refused, for a switch', async () => {
+  const rateLimits = new RateLimitService()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    rateLimits.setProviderUsagePolicyResolver(() => 'enabled')
+    rateLimits.setClaudeOAuthUsageEnabledResolver(() => true)
+    rateLimits.setInactiveClaudeAccountsResolver(() => [{ id: 'b' }, { id: 'c' }])
+    const { makeReading } = await import('./automatic-switch.test-fixture')
+    vi.mocked(fetchInactiveClaudeAccountUsage).mockImplementation(async ({ id }, options) => {
+      if (id === 'c') {
+        options?.onAdmissionOutcome?.('network-dispatched')
+        return makeReading('claude', id, { weekly: [10, NOW + HOUR], updatedAt: Date.now() })
+      }
+      recordClaudeHttpDenialSync('home', 'token', 401)
+      options?.onAdmissionOutcome?.('fresh-http-denial')
+      return makeClaudeUsageResult('error', 'lapsed', { failureKind: 'stale-token' })
+    })
+    const read = rateLimits.readOtherAccounts('claude', new Set(['b', 'c']))
+    await vi.advanceTimersByTimeAsync(5_000)
+    await read
+    const seen = rateLimits.cachedAccountUsage('claude', true)
+    const c = { accountId: 'c', runtime: 'host', wslDistro: null } as const
+    expect(getObservedAccountUsage(seen, c)?.weekly?.usedPercent).toBe(10)
+  } finally {
+    vi.useRealTimers()
+    rateLimits.stop()
+  }
+})
 
 it.each([true, false])('leaves the account menu its own reading (refresh %s)', async (refresh) => {
   const rateLimits = new RateLimitService()

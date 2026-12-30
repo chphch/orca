@@ -184,7 +184,8 @@ export async function runInactiveClaudeAccountsPass(
   if (accounts.length + held.length === 0) {
     return (void (pruned && host.pushToRenderer()), { stoppedByDenial: false })
   }
-  const [gen, startSeq] = [host.getGeneration(), getClaudeUsageHostDenialSeq()]
+  const gen = host.getGeneration()
+  let startSeq = getClaudeUsageHostDenialSeq()
   const { controller, signal } = host.beginCycle()
   void (
     activeCycleRef && ([activeCycleRef.controller, activeCycleRef.signal] = [controller, signal])
@@ -283,9 +284,13 @@ export async function runInactiveClaudeAccountsPass(
         ) {
           held.push(account)
         }
-        if (outcome === 'cached-429-hold' || outcome === 'fresh-http-denial') {
-          const isRl =
-            outcome === 'cached-429-hold' || fresh.usageMetadata?.failureKind === 'rate-limited'
+        const isRl =
+          outcome === 'cached-429-hold' || fresh.usageMetadata?.failureKind === 'rate-limited'
+        if (only && outcome === 'fresh-http-denial' && !isRl) {
+          // A switch asks each login once: a lapsed or unpaid one says nothing about the next.
+          startSeq = getClaudeUsageHostDenialSeq()
+          lastRealDispatchAt = Date.now()
+        } else if (outcome === 'cached-429-hold' || outcome === 'fresh-http-denial') {
           void (isRl && noteSweepRetry(host.coord, retryAt ?? fresh.usageMetadata?.retryAtMs))
           stoppedByDenial = true
         } else if (outcome === 'network-dispatched') {
