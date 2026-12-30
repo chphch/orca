@@ -238,6 +238,7 @@ export async function switchAccountAfterLimit(
           affectedChats: affected.map(recoverySubject),
           skipHistoryCheck: true,
           recordsRenewed: true,
+          namesGuesses: true,
           now,
           assertCurrent
         })
@@ -250,9 +251,10 @@ export async function switchAccountAfterLimit(
     let reread: AutomaticAccountSwitchResult['reread']
     const wait = Math.min(10_000, deadlineAt - deps.now())
     assertCurrent()
+    // Moving to an account nothing is known about costs a failed turn when it is spent or unpaid.
+    const guessed = 'candidate' in next && next.unread !== undefined
     const pending =
-      !onward &&
-      'reason' in next &&
+      (!onward || guessed) &&
       next.unread &&
       wait > 0 &&
       deps.rateLimits?.readOtherAccounts?.(provider, next.unread)
@@ -265,7 +267,8 @@ export async function switchAccountAfterLimit(
       assertCurrent()
       next = await search()
       assertCurrent()
-      reread = !read.ok ? 'timeout' : 'candidate' in next ? 'helped' : 'no_help'
+      const helped = 'candidate' in next && !(guessed && next.unread)
+      reread = !read.ok ? 'timeout' : helped ? 'helped' : 'no_help'
     }
     logNoAccountOnce(provider, next)
     if ('reason' in next && withoutPlan) {
