@@ -126,7 +126,12 @@ export const classifyAccountUsage = (r: AR, a: AA, w: MW, n: number) =>
   evalClaude(r, a, w, n, STALE_THRESHOLD_MS).status
 
 export type NextHostAccountResolution =
-  | { candidate: AccountCandidate; renewed?: string[] }
+  | {
+      candidate: AccountCandidate
+      renewed?: string[]
+      /** Set when no account is known to have room: usage ids of those the pick guessed among. */
+      unread?: ReadonlySet<string>
+    }
   | {
       reason: AutomaticAccountSwitchSkipReason
       /** Why each later account was passed over, for the log. */
@@ -152,6 +157,8 @@ export async function resolveNextHostAccount(input: {
   skipHistoryCheck?: boolean
   /** Set once the caller records `renewed` when it selects; otherwise those accounts stay cooling down. */
   recordsRenewed?: boolean
+  /** Set when the caller can read usage before it moves to an account nothing is known about. */
+  namesGuesses?: boolean
   now: number
   assertCurrent?: () => void
 }): Promise<NextHostAccountResolution> {
@@ -207,6 +214,7 @@ export async function resolveNextHostAccount(input: {
     login: Login
     latest: AccountReading
   }[] = []
+  const guessedAmong = new Set<string>()
   const admit = async (
     account: (typeof candidates)[number],
     login: Login,
@@ -319,6 +327,7 @@ export async function resolveNextHostAccount(input: {
     }
     if (usage === 'unknown') {
       unknown.push({ account, login, latest })
+      guessedAmong.add(candidateKey)
       continue
     }
     const picked = await admit(account, login, latest)
@@ -330,7 +339,9 @@ export async function resolveNextHostAccount(input: {
     input.assertCurrent?.()
     const picked = await admit(account, login, latest)
     if (picked) {
-      return picked
+      return 'candidate' in picked && input.namesGuesses
+        ? { ...picked, unread: guessedAmong }
+        : picked
     }
   }
   const reason = pickAutomaticSwitchSkipReason(flags)
