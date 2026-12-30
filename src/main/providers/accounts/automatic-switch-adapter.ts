@@ -21,7 +21,8 @@ import type { AgentSessionAccountHome } from '../../../shared/agent-session/life
 import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type {
   HostUsageLimitCut,
-  HostUsageLimitOnwardCause
+  HostUsageLimitOnwardCause,
+  NoSubscriptionStop
 } from '../../native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-chain'
 import {
   createProviderRecoveryCheck,
@@ -170,6 +171,7 @@ export type AutomaticAccountSwitchCut = {
     signedOutAt: number
     cause?: AutomaticSwitchOnwardCause
     resetsAt?: number
+    noSubscription?: NoSubscriptionStop
   }
 }
 
