@@ -5,6 +5,8 @@ import {
   type BrowserWindow,
   type HandlerDetails,
   type IpcMainEvent,
+  type Point,
+  type Rectangle,
   type WebContents,
   type WindowOpenHandlerResponse
 } from 'electron'
@@ -238,11 +240,37 @@ export function adoptFloatingDragRow(
   })
 }
 
+/** Windows would place a row across monitors of different scales at one scale and draw it at the other, so it waits at the edge. */
+function keepOffOtherScales(row: Rectangle, pointer: Point): Rectangle {
+  const { bounds: here, scaleFactor } = screen.getDisplayNearestPoint(pointer)
+  let { x, y } = row
+  for (const { bounds: other, scaleFactor: otherScale } of screen.getAllDisplays()) {
+    if (otherScale === scaleFactor) {
+      continue
+    }
+    // Merely touching the other monitor already counts as being on it.
+    if (other.x >= here.x + here.width) {
+      x = Math.min(x, here.x + here.width - row.width - 1)
+    } else if (other.x + other.width <= here.x) {
+      x = Math.max(x, here.x + 1)
+    }
+    if (other.y >= here.y + here.height) {
+      y = Math.min(y, here.y + here.height - row.height - 1)
+    } else if (other.y + other.height <= here.y) {
+      y = Math.max(y, here.y + 1)
+    }
+  }
+  return { ...row, x, y }
+}
+
 function placeRow(current: FloatingRow, placement: FloatingRowPlacement): void {
   // Main's reading is right on every monitor; page coordinates are not when scaling is mixed.
   const pointer =
     placement.released || isBackgroundLaunch() ? placement.pointer : screen.getCursorScreenPoint()
-  current.window.setBounds(floatingRowBounds(pointer, placement, current.source.getZoomFactor()))
+  const bounds = floatingRowBounds(pointer, placement, current.source.getZoomFactor())
+  current.window.setBounds(
+    process.platform === 'win32' ? keepOffOtherScales(bounds, pointer) : bounds
+  )
   if (current.shown) {
     return
   }
