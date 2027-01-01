@@ -29,9 +29,19 @@ async function isRegisteredSshTarget(targetId: string): Promise<boolean> {
 const running = new WeakMap<Electron.WebContents, Map<string, AbortController>>()
 
 function importStepError(
-  { runId, sourceStep, browserFamily, categories, extensionIds }: BrowserDataImportRequest,
+  {
+    runId,
+    sourceStep,
+    browserFamily,
+    categories,
+    extensionIds,
+    environmentId
+  }: BrowserDataImportRequest,
   tasks: ReadonlyMap<string, AbortController>
 ): string | undefined {
+  if (environmentId !== undefined && (typeof environmentId !== 'string' || !environmentId)) {
+    return 'Invalid browser import request.'
+  }
   if (
     runId !== undefined &&
     (typeof runId !== 'string' || !runId || runId.length > 128 || tasks.has(runId))
@@ -385,6 +395,7 @@ export function registerBrowserDataImportHandlers(ipc: IpcHandleRegistrar = ipcM
             browserFamily: args.browserFamily,
             browserProfile: args.browserProfile,
             sshTargetId: args.sshTargetId,
+            environmentId: args.environmentId,
             categories,
             runId,
             sourceStep,

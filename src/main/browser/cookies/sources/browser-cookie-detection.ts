@@ -25,6 +25,7 @@ async function hasRegularFile(filePath: string): Promise<boolean> {
 
 export type BrowserPickerOptions = {
   requireCookies?: boolean
+  /** For a paired server's tabs, which take cookies and saved passwords and nothing else. */
   cookiesOnly?: boolean
 }
 
@@ -236,7 +237,7 @@ export async function detectChromiumBrowser(
     const profileDir = join(root, profile.directory)
     const [cookiesPath, passwords, history, extensions] = await Promise.all([
       resolveChromiumCookiesPathAsync(profileDir),
-      !cookiesOnly && hasAnyFileAsync(profileDir, ['Login Data', 'Login Data For Account']),
+      hasAnyFileAsync(profileDir, ['Login Data', 'Login Data For Account']),
       includeOtherData && hasRegularFile(join(profileDir, 'History')),
       includeOtherData && hasAnyFileAsync(profileDir, ['Preferences', 'Secure Preferences'])
     ])
@@ -291,9 +292,7 @@ export async function detectChromiumBrowser(
     keychainAccount: browser.keychainAccount,
     cookiesPath:
       defaultEntry.cookiesPath ?? join(root, defaultEntry.profile.directory, 'Network', 'Cookies'),
-    profiles: eligibleEntries.map(({ profile, available }) =>
-      requireCookies ? profile : { ...profile, available }
-    ),
+    profiles: eligibleEntries.map(({ profile, available }) => ({ ...profile, available })),
     selectedProfile: defaultEntry.profile.directory,
     rootPath: root
   }

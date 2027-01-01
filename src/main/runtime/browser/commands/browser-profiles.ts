@@ -1,5 +1,6 @@
 import type { BrowserCookieSourceSitesResult } from '../../../../shared/browser/cookies/browser-cookie-source-sites'
 import type { BrowserSourceCookiesResult } from '#shared/browser/cookies/browser-source-cookies'
+import type { BrowserSourcePasswordsResult } from '#shared/browser/passwords/browser-source-passwords'
 import type { BrowserCookieRefreshSource } from '../../../../shared/browser/cookies/browser-cookie-refresh'
 import type { RuntimeProfileCookieImportParams } from './browser-profile-cookie-import'
 import type {
@@ -297,6 +298,20 @@ export class RuntimeBrowserProfiles {
     return (
       await import('../../../browser/cookies/sources/read-source-browser-cookies')
     ).readSourceBrowserCookies(params)
+  }
+
+  /** This host's own browser, for the vault a paired desktop fills this host's pages from. */
+  async browserProfileReadSourcePasswords(params: {
+    browserFamily: string
+    browserProfile: string
+  }): Promise<BrowserSourcePasswordsResult> {
+    const { readChromiumBrowserPasswords } =
+      await import('../../../browser-passwords/browser-password-chromium-import')
+    const read = await readChromiumBrowserPasswords({
+      browserFamily: params.browserFamily,
+      profileDirectory: params.browserProfile
+    })
+    return read.ok ? read : { ok: false, message: read.message }
   }
 
   /** A host's own profile jar: what it can refresh from, for paired clients' Settings. */

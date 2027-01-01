@@ -88,6 +88,9 @@ export const BROWSER_COOKIE_AGENT_APPROVAL_RUNTIME_CAPABILITY =
 // Older hosts can't hand a paired desktop their own browsers' cookies, so its import lists only the desktop's browsers.
 export const BROWSER_SOURCE_COOKIE_READ_RUNTIME_CAPABILITY =
   'browser.source-cookie-read.v1' as const
+// The same for saved passwords.
+export const BROWSER_SOURCE_PASSWORD_READ_RUNTIME_CAPABILITY =
+  'browser.source-password-read.v1' as const
 
 // Older sidecars reject streaming on the local Unix socket; orcad checks this before proxying browser.screencast.
 export const BROWSER_SCREENCAST_LOCAL_STREAM_RUNTIME_CAPABILITY =
@@ -102,6 +105,7 @@ export const BROWSER_RUNTIME_CAPABILITIES = [
   BROWSER_PROFILE_COOKIE_CLEAR_CAPABILITY,
   BROWSER_COOKIE_AGENT_APPROVAL_RUNTIME_CAPABILITY,
   BROWSER_SOURCE_COOKIE_READ_RUNTIME_CAPABILITY,
+  BROWSER_SOURCE_PASSWORD_READ_RUNTIME_CAPABILITY,
   BROWSER_SCREENCAST_RUNTIME_CAPABILITY,
   BROWSER_TAB_CREATE_KNOWN_ID_RUNTIME_CAPABILITY,
   BROWSER_FLOATING_WORKSPACE_RUNTIME_CAPABILITY,

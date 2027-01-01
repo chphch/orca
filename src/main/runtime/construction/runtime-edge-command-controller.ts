@@ -22,7 +22,7 @@ import {
 type PublicMethods<T> = Pick<T, keyof T>
 type BrowserSurface = Omit<
   PublicMethods<RuntimeBrowserCommands>,
-  'browserScreencast' | 'browserProfileReadSourceCookies'
+  'browserScreencast' | 'browserProfileReadSourceCookies' | 'browserProfileReadSourcePasswords'
 > & {
   browserScreencast(
     params: Parameters<RuntimeBrowserCommands['browserScreencast']>[0],

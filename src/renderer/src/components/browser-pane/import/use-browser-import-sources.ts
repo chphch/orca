@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { PrioritySemaphore } from '#shared/concurrency/priority-semaphore'
 import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
 import type {
+  BrowserDataImportSelection,
   BrowserImportFolderPreview,
   BrowserImportPreview,
   BrowserImportSourcesApi
@@ -10,6 +11,8 @@ import { useMountedRef } from '@/hooks/useMountedRef'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import {
   buildBrowserImportGroups,
+  COOKIES_ONLY,
+  SIGN_INS_ONLY,
   type BrowserImportSourceOption,
   type DetectedImportBrowser
 } from '@/lib/browser/cookies/browser-data-import-model'
@@ -19,7 +22,10 @@ import { appStoreActions } from '@/store/actions'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { browserPickerSources } from '#shared/browser/import/firefox-profile-labels'
-import { BROWSER_SOURCE_COOKIE_READ_RUNTIME_CAPABILITY } from '#shared/browser/runtime/browser-runtime-capabilities'
+import {
+  BROWSER_SOURCE_COOKIE_READ_RUNTIME_CAPABILITY,
+  BROWSER_SOURCE_PASSWORD_READ_RUNTIME_CAPABILITY
+} from '#shared/browser/runtime/browser-runtime-capabilities'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '#shared/orca-profiles/orca-cloud-team-policy'
 import type { BrowserDataImportDialogProps } from './BrowserDataImportDialog'
 
@@ -50,11 +56,12 @@ function useImportPolicy() {
 
 function useInstalledSources(
   {
+    profileId,
     detectedBrowsers: propBrowsers,
     detectedBrowsersLoaded: propLoaded,
     onFetchDetectedBrowsers
   }: BrowserDataImportDialogProps,
-  cookiesOnlyRemote: boolean
+  pairedServer: boolean
 ) {
   const mountedRef = useMountedRef()
   const hostReady = useContext(BrowserImportHostReady)
@@ -71,9 +78,13 @@ function useInstalledSources(
   const detectedBrowsers = propBrowsers ?? storeBrowsers ?? EMPTY_BROWSERS
   const detectedBrowsersLoaded = ready && (propLoaded ?? storeLoaded)
 
+  // A server's Default tabs drawn here fill from this desktop's own saved passwords; its other tabs from none.
+  const fillsHere = profileId === 'default' && sourceMachine !== 'remote'
+  const carried = fillsHere ? SIGN_INS_ONLY : COOKIES_ONLY
   const groups = useMemo(
-    () => buildBrowserImportGroups(detectedBrowsers, sourceMachine, cookiesOnlyRemote),
-    [detectedBrowsers, sourceMachine, cookiesOnlyRemote]
+    () =>
+      buildBrowserImportGroups(detectedBrowsers, sourceMachine, pairedServer ? carried : undefined),
+    [detectedBrowsers, sourceMachine, pairedServer, carried]
   )
   const fetchCallbackRef = useRef(onFetchDetectedBrowsers)
   const [searchFailed, setSearchFailed] = useState(false)
@@ -100,6 +111,7 @@ function useInstalledSources(
 
   return {
     groups,
+    carried,
     sourceMachine,
     detectedBrowsersLoaded,
     searchFailed: ready && searchFailed,
@@ -122,12 +134,18 @@ export function browserImportTargetKey(props: BrowserDataImportDialogProps): str
   return JSON.stringify([props.profileId, route.kind, host, page])
 }
 
-/** The browsers installed on a paired server that can hand their cookies to this desktop. */
-function useServerSources(environmentId: string | null) {
+/** The browsers installed on a paired server that can hand their sign-ins to this desktop. */
+function useServerSources(environmentId: string | null, carried: BrowserDataImportSelection) {
   const canRead = useRuntimeHostStatusSelector(
     environmentId,
     (entry) =>
       entry?.status?.capabilities?.includes(BROWSER_SOURCE_COOKIE_READ_RUNTIME_CAPABILITY) === true
+  )
+  const handsOverPasswords = useRuntimeHostStatusSelector(
+    environmentId,
+    (entry) =>
+      entry?.status?.capabilities?.includes(BROWSER_SOURCE_PASSWORD_READ_RUNTIME_CAPABILITY) ===
+      true
   )
   const target = canRead ? environmentId : null
   const [found, setFound] = useState<{
@@ -165,29 +183,34 @@ function useServerSources(environmentId: string | null) {
   // Kept while the server is away, so its rows don't vanish from an open dialog.
   const settled = found !== null && found.environmentId === environmentId
   const browsers = settled ? found.browsers : EMPTY_BROWSERS
-  const groups = useMemo(() => buildBrowserImportGroups(browsers, 'remote', true), [browsers])
+  const copied = handsOverPasswords ? carried : COOKIES_ONLY
+  const groups = useMemo(
+    () => buildBrowserImportGroups(browsers, 'remote', copied),
+    [browsers, copied]
+  )
   return { groups, searching: target !== null && !settled }
 }
 
 /** The browsers an import can read: this desktop's, then in `server` the paired server's own. */
 export function useBrowserImportSources(props: BrowserDataImportDialogProps) {
   const route = importRoute(props)
-  const cookiesOnlyRemote = route?.kind === 'client-host' || route?.kind === 'remote-runtime'
-  const environmentId = cookiesOnlyRemote ? route.environmentId : null
+  const pairedServer = route?.kind === 'client-host' || route?.kind === 'remote-runtime'
+  const environmentId = pairedServer ? route.environmentId : null
   const sshTargetId = route?.kind === 'ssh' ? route.sshTargetId : undefined
   const remoteHostLabel = route && route.kind !== 'local' ? route.hostLabel : null
 
-  const installed = useInstalledSources(props, cookiesOnlyRemote)
+  const installed = useInstalledSources(props, pairedServer)
   // Settings already lists the server's own browsers unless this desktop hosts its pages.
   const server = useServerSources(
     route?.kind === 'client-host' ||
       (installed.detectedBrowsersLoaded && installed.sourceMachine === 'client')
       ? environmentId
-      : null
+      : null,
+    installed.carried
   )
   const policy = useImportPolicy()
   const [localApi] = useState(() => window.api.browser.sessionImportSources)
-  const previewApi = !installed.sourceMachine && !cookiesOnlyRemote ? localApi : undefined
+  const previewApi = !installed.sourceMachine && !pairedServer ? localApi : undefined
   const api = !route || route.kind === 'local' ? previewApi : undefined
   return {
     ...installed,
@@ -197,8 +220,8 @@ export function useBrowserImportSources(props: BrowserDataImportDialogProps) {
     previewApi,
     policy: { ...policy, history: true },
     route,
-    cookiesOnlyRemote,
-    blockedByPolicy: cookiesOnlyRemote && !policy.cookies,
+    blockedByPolicy:
+      pairedServer && !policy.cookies && !(installed.carried.passwords && policy.passwords),
     environmentId,
     sshTargetId,
     remoteHostLabel

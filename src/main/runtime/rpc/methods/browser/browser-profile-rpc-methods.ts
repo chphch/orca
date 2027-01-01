@@ -17,6 +17,7 @@ import {
   ProfileImportSitesFromBrowser,
   ProfileListSourceSites,
   ProfileReadSourceCookies,
+  ProfileReadSourcePasswords,
   ProfileCookieRefreshSource,
   ProfileRefreshCookies,
   TabProfileClone,
@@ -45,15 +46,16 @@ function refuseAgentCookieImport(
 }
 
 /** The reply holds another browser's sign-ins, so only the app on the person's own paired computer gets it. */
-function refuseSourceCookieRead(
-  context: Pick<RpcContext, 'caller' | 'plugin'> & Parameters<typeof isPairedElectronDesktop>[0]
+function refuseSourceSignInRead(
+  context: Pick<RpcContext, 'caller' | 'plugin'> & Parameters<typeof isPairedElectronDesktop>[0],
+  what: 'browser cookies' | 'saved passwords'
 ): void {
   if (isBrowserEngineSidecarLaunch()) {
     return
   }
   if (!isPersonRpcCaller(context) || !isPairedElectronDesktop(context)) {
     throw new InvalidArgumentError(
-      "Only the Orca app on a paired computer can copy this computer's browser cookies."
+      `Only the Orca app on a paired computer can copy this computer's ${what}.`
     )
   }
 }
@@ -188,10 +190,23 @@ export const BROWSER_PROFILE_METHODS = [
     callers: { phone: 'refused', teammate: 'refused' },
     params: ProfileReadSourceCookies,
     handler: async (params, context) => {
-      refuseSourceCookieRead(context)
+      refuseSourceSignInRead(context, 'browser cookies')
       return context.runtime.parts.browser.edgeCommands
         .getBrowserCommands()
         .browserProfileReadSourceCookies(params)
+    }
+  }),
+  defineMethod({
+    name: 'browser.profileReadSourcePasswords',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: ProfileReadSourcePasswords,
+    handler: async (params, context) => {
+      refuseSourceSignInRead(context, 'saved passwords')
+      return context.runtime.parts.browser.edgeCommands
+        .getBrowserCommands()
+        .browserProfileReadSourcePasswords(params)
     }
   }),
   defineMethod({

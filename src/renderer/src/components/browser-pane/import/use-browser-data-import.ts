@@ -97,7 +97,7 @@ type Operation = {
 
 export function useBrowserDataImport(
   { profileId, pageRoute, onCompleted }: BrowserDataImportDialogProps,
-  { sshTargetId, cookiesOnlyRemote }: BrowserImportSources,
+  { sshTargetId, environmentId, remoteHostLabel }: BrowserImportSources,
   sourceChanged: (error: string) => void
 ) {
   const t = useTranslate()
@@ -218,7 +218,8 @@ export function useBrowserDataImport(
             existingHistoryMergedCount: outcome.historyMergedCount,
             pageRoute,
             sshTargetId,
-            cookiesOnlyRemote,
+            environmentId,
+            serverLabel: remoteHostLabel,
             runId: op.id,
             sourceStep,
             extensionIds: categories.extensions ? run.extensionIds : undefined,
@@ -286,7 +287,7 @@ export function useBrowserDataImport(
     progress: progress?.preparing ? null : progress,
     approval,
     approve,
-    canStop: !cookiesOnlyRemote,
+    canStop: !environmentId,
     stop,
     start,
     retry: (category: BrowserImportCategory) => {

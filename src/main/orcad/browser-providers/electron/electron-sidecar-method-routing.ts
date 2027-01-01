@@ -108,6 +108,7 @@ export const TARGETLESS_BROWSER_METHODS: Record<string, true> = {
   browserProfileImportFromBrowser: true,
   browserProfileListSourceSites: true,
   browserProfileReadSourceCookies: true,
+  browserProfileReadSourcePasswords: true,
   browserProfileCookieRefreshSource: true,
   browserProfileRefreshCookies: true,
   browserProfileSetDefault: true,

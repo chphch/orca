@@ -41,7 +41,7 @@ it("clears a profile's cookies for the person's Orca, never for an agent's CLI",
   }
 })
 
-it("hands its browsers' cookies to the app on a paired computer and to nothing else", async () => {
+it("hands its browsers' sign-ins to the app on a paired computer and to nothing else", async () => {
   const paired = { kind: 'runtime-paired', grants: [] } as const
   const app: RpcDispatchStreamingOptions = {
     callerScope: paired,
@@ -68,9 +68,12 @@ it("hands its browsers' cookies to the app on a paired computer and to nothing e
       callerScope: { kind: 'bot-share', botId: 'b', accountId: 'a', workspaceTier: true }
     }
   }
-  const read = vi.fn(async () => ({ ok: true, cookies: [] }))
+  const read = vi.fn(async () => ({ ok: true }))
   const edgeCommands = {
-    getBrowserCommands: () => ({ browserProfileReadSourceCookies: read })
+    getBrowserCommands: () => ({
+      browserProfileReadSourceCookies: read,
+      browserProfileReadSourcePasswords: read
+    })
   }
   const runtime = {
     parts: {
@@ -83,20 +86,16 @@ it("hands its browsers' cookies to the app on a paired computer and to nothing e
     runtime: runtime as unknown as OrcaRuntimeService,
     methods: BROWSER_PROFILE_METHODS
   })
-  const call = (options: RpcDispatchStreamingOptions) =>
-    dispatcher.dispatch(
-      {
-        id: '1',
-        authToken: 'test',
-        method: 'browser.profileReadSourceCookies',
-        params: { browserFamily: 'chrome' }
-      },
-      options
-    )
+  for (const method of ['browser.profileReadSourceCookies', 'browser.profileReadSourcePasswords']) {
+    const params = { browserFamily: 'chrome', browserProfile: 'Default' }
+    const call = (options: RpcDispatchStreamingOptions) =>
+      dispatcher.dispatch({ id: '1', authToken: 'test', method, params }, options)
 
-  for (const [who, options] of Object.entries(refused)) {
-    await expect(call(options), who).resolves.toMatchObject({ ok: false })
+    for (const [who, options] of Object.entries(refused)) {
+      await expect(call(options), `${method} for ${who}`).resolves.toMatchObject({ ok: false })
+    }
+    expect(read).not.toHaveBeenCalled()
+    await expect(call(app)).resolves.toMatchObject({ ok: true })
+    read.mockClear()
   }
-  expect(read).not.toHaveBeenCalled()
-  await expect(call(app)).resolves.toMatchObject({ ok: true })
 })

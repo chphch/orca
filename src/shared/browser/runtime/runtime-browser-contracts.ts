@@ -1,5 +1,6 @@
 import type { BrowserPageAnnotation } from '../element-grab/browser-grab-types'
 import type { RuntimeFileReadChunkResult } from '../../file-content/runtime-file-read'
+import type { BrowserImportProfile } from '../import/browser-data-import-types'
 import type {
   BrowserCertificateFailure,
   BrowserCookieImportResult,
@@ -242,7 +243,13 @@ export type BrowserProfileListResult = {
 export type BrowserProfileCreateResult = { profile: BrowserSessionProfile | null }
 export type BrowserProfileDeleteResult = { deleted: boolean; profileId: string }
 export type { BrowserProfileSetDefaultResult } from '../workspaces/browser-workspace-types'
-type BrowserDetectedProfileInfo = { name: string; directory: string; account?: string }
+type BrowserDetectedProfileInfo = {
+  name: string
+  directory: string
+  account?: string
+  /** What it holds that a paired desktop can copy; older hosts leave it out. */
+  available?: BrowserImportProfile['available']
+}
 
 export type BrowserDetectedInfo = {
   family: BrowserSessionProfileSource['browserFamily']

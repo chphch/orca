@@ -19,7 +19,7 @@ type ResultProps = RunBrowserDataImportResult & {
   progress?: ImportProgress
   onRetry?: (category: BrowserImportCategory) => void
   remoteHostLabel?: string | null
-  cookiesFromHost?: boolean
+  copiedFromHost?: boolean
 }
 
 function statusLabel(status: BrowserImportCategoryStatus | 'running', t: Translate): string {
@@ -122,7 +122,7 @@ export function importResultTitle(
 }
 
 function categoryState(category: BrowserImportCategory, props: ResultProps, t: Translate) {
-  const { results, progress, remoteHostLabel, cookiesFromHost } = props
+  const { results, progress, remoteHostLabel, copiedFromHost } = props
   const result = results[category]
   const file =
     category === 'passwords' || category === 'cookies' ? progress?.run.files[category] : undefined
@@ -131,7 +131,7 @@ function categoryState(category: BrowserImportCategory, props: ResultProps, t: T
   const error = progress?.errors[category]?.message ?? result?.error
   const waiting = !result && !failed && !running
   const skipped = waiting && (!progress?.active || progress.stopped || progress.retrying)
-  const detail = categoryDescription(category, t, file, remoteHostLabel, true, cookiesFromHost)
+  const detail = categoryDescription(category, t, file, remoteHostLabel, true, copiedFromHost)
   const warning = result && 'warning' in result ? result.warning : undefined
   const skippedPasswords =
     category === 'passwords' && results.passwords

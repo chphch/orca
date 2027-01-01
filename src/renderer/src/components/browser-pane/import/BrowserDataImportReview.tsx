@@ -138,14 +138,14 @@ function Progress({
   progress,
   description,
   remoteHostLabel,
-  cookiesFromHost,
+  copiedFromHost,
   close,
   more
 }: Pick<ReviewProps, 'importer' | 'close' | 'more'> & {
   progress: ImportProgress
   description: string
   remoteHostLabel: BrowserImportSources['remoteHostLabel']
-  cookiesFromHost: boolean
+  copiedFromHost: boolean
 }) {
   const t = useTranslate()
   const busy = Boolean(progress.active)
@@ -163,7 +163,7 @@ function Progress({
           progress={progress}
           onRetry={importer.retry}
           remoteHostLabel={remoteHostLabel}
-          cookiesFromHost={cookiesFromHost}
+          copiedFromHost={copiedFromHost}
         />
       </ImportBody>
       <DialogFooter
@@ -308,7 +308,7 @@ export function BrowserDataImportReview(props: ReviewProps) {
   const description = reviewDescription(props, t)
   const onHost = source.machine === 'remote'
   // When the server draws its own tabs, its logins stay on it.
-  const cookiesFromHost = onHost && sources.sourceMachine !== 'remote'
+  const copiedFromHost = onHost && sources.sourceMachine !== 'remote'
   if (progress) {
     return (
       <Progress
@@ -316,7 +316,7 @@ export function BrowserDataImportReview(props: ReviewProps) {
         importer={importer}
         description={description}
         remoteHostLabel={sources.remoteHostLabel}
-        cookiesFromHost={cookiesFromHost}
+        copiedFromHost={copiedFromHost}
         close={close}
         more={more}
       />
@@ -357,7 +357,7 @@ export function BrowserDataImportReview(props: ReviewProps) {
             sources={sources}
             selection={selected}
             available={enabled}
-            cookiesFromHost={cookiesFromHost}
+            copiedFromHost={copiedFromHost}
             preview={preview}
             files={files.files}
             siteScope={siteScope}

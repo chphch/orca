@@ -39,6 +39,7 @@ export const BROWSER_COMMANDS_WITHOUT_PAGE_ADMISSION: ReadonlySet<string> = new 
   'browserProfileImportFromBrowser',
   'browserProfileListSourceSites',
   'browserProfileReadSourceCookies',
+  'browserProfileReadSourcePasswords',
   'browserProfileCookieRefreshSource',
   'browserProfileRefreshCookies',
   'browserProfileClearGoogleCookies',

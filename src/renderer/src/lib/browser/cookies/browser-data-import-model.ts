@@ -70,12 +70,14 @@ export const DEFAULT_BROWSER_IMPORT_SELECTION: BrowserDataImportSelection = {
   extensions: false
 }
 
-const COOKIES_ONLY = { cookies: true, passwords: false, history: false, extensions: false }
+export const COOKIES_ONLY: BrowserDataImportSelection = { ...NO_CATEGORIES, cookies: true }
+export const SIGN_INS_ONLY: BrowserDataImportSelection = { ...COOKIES_ONLY, passwords: true }
 
+/** `carried` limits an import for a paired server's tabs; a profile with none of it is left out. */
 export function buildBrowserImportGroups(
   browsers: readonly DetectedImportBrowser[],
   machine?: BrowserImportSourceOption['machine'],
-  cookiesOnly = false
+  carried?: BrowserDataImportSelection
 ): BrowserImportGroup[] {
   const groups: BrowserImportGroup[] = []
   for (const browser of browsers) {
@@ -86,7 +88,9 @@ export function buildBrowserImportGroups(
     const options: BrowserImportSourceOption[] = []
     const seen = new Map<string, BrowserImportSourceOption>()
     for (const profile of profiles) {
-      if (cookiesOnly && profile.available?.cookies === false) {
+      const listed = profile.available ?? COOKIES_ONLY
+      const available = carried ? effectiveImportCategories(carried, listed) : listed
+      if (carried && !hasAnyCategorySelected(available)) {
         continue
       }
       // Firefox's picker labels already include the folder. Here it has its own column.
@@ -104,7 +108,7 @@ export function buildBrowserImportGroups(
         duplicate.duplicateName = true
       }
       const option: BrowserImportSourceOption = {
-        available: cookiesOnly ? COOKIES_ONLY : (profile.available ?? COOKIES_ONLY),
+        available,
         key: `${machine ?? ''}\0${browser.family}\0${profile.directory}`,
         browserFamily: browser.family,
         browserLabel: browser.label,

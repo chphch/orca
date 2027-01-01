@@ -18,6 +18,7 @@ import {
 } from '../cookies/sources/browser-cookie-source-profiles'
 import { translateMain } from '../../i18n/main-i18n'
 import { formatCookieWarning } from './browser-cookie-import-warning'
+import type { BrowserPasswordImportRow } from '../../browser-passwords/browser-password-import-merge'
 
 const importCanceledError = (): string =>
   translateMain('browser.import.canceled', 'Import was canceled.')
@@ -183,11 +184,18 @@ export function cookieCategoryResult(
   }
 }
 
+/** The passwords a browser had saved, or why they couldn't be read; `onServer` when a server says so. */
+export type PasswordsRead =
+  | { ok: true; rows: BrowserPasswordImportRow[]; undecryptable: number }
+  | { ok: false; reason?: string; message: string; onServer?: true }
+
 export async function importPasswordsCategory(
-  browser: DetectedBrowser,
+  browser: Pick<DetectedBrowser, 'label' | 'selectedProfile' | 'rootPath'> & { family: string },
   profileId: string,
   getSharedKey: (() => Promise<EncryptionKeyResult | null>) | undefined,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** Reads a paired server's browser instead; asked only once the vault can take the passwords. */
+  readFromServer?: () => Promise<PasswordsRead>
 ): Promise<BrowserPasswordsImportCategoryResult> {
   const emptyCounts = { imported: 0, duplicates: 0, conflicts: 0, invalid: 0, undecryptable: 0 }
   if (isTeamBrowserPasswordImportBlocked()) {
@@ -230,12 +238,14 @@ export async function importPasswordsCategory(
     }
   }
 
-  const read = await readChromiumBrowserPasswords({
-    browserFamily: chromiumDef.family,
-    profileDirectory: browser.selectedProfile,
-    ...(browser.rootPath ? { rootPath: browser.rootPath } : {}),
-    ...(getSharedKey ? { getKey: getSharedKey } : {})
-  })
+  const read: PasswordsRead = readFromServer
+    ? await readFromServer()
+    : await readChromiumBrowserPasswords({
+        browserFamily: chromiumDef.family,
+        profileDirectory: browser.selectedProfile,
+        ...(browser.rootPath ? { rootPath: browser.rootPath } : {}),
+        ...(getSharedKey ? { getKey: getSharedKey } : {})
+      })
   if (signal?.aborted) {
     return { status: 'error', ...emptyCounts, error: importCanceledError() }
   }
@@ -243,7 +253,8 @@ export async function importPasswordsCategory(
     return {
       status: 'error',
       ...emptyCounts,
-      error: read.reason === 'copy-failed' ? closeBrowserFirstError(browser.label) : read.message
+      error: read.reason === 'copy-failed' ? closeBrowserFirstError(browser.label) : read.message,
+      ...(read.onServer ? { onServer: true } : {})
     }
   }
 

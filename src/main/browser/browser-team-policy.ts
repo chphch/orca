@@ -59,6 +59,7 @@ const HUMAN_VIEWER_BROWSER_RPC_METHODS = new Set<string>([
   'browser.profileImportSitesFromBrowser',
   'browser.profileListSourceSites',
   'browser.profileReadSourceCookies',
+  'browser.profileReadSourcePasswords',
   'browser.profileCookieRefreshSource',
   'browser.profileRefreshCookies',
   'browser.profileClearGoogleCookies',
@@ -154,6 +155,12 @@ export function assertTeamAllowsBrowserRpc(
     throw new BrowserError(
       'browser_cookie_import_disabled',
       'Cookie import is turned off by your team.'
+    )
+  }
+  if (method === 'browser.profileReadSourcePasswords' && isTeamBrowserPasswordImportBlocked()) {
+    throw new BrowserError(
+      'browser_password_import_disabled',
+      'Password import is turned off by your team.'
     )
   }
   if (

@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
 import { openServerSubscription } from '../subscriptions/runtime-environment-subscription-handlers'
 import { registerRuntimeEnvironmentPassiveHandlers } from './runtime-environment-connectivity-handlers'
 
-const SIGN_IN_METHODS = ['browser.profileReadSourceCookies']
+const SIGN_IN_METHODS = ['browser.profileReadSourceCookies', 'browser.profileReadSourcePasswords']
 
 it("never lets a window ask a paired server for its browsers' sign-ins", async () => {
   registerRuntimeEnvironmentPassiveHandlers(

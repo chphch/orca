@@ -9,10 +9,14 @@ import type {
   BrowserDataImportCategoryResults,
   BrowserDataImportRequest,
   BrowserDataImportSelection,
-  BrowserHistoryImportCategoryResult
+  BrowserHistoryImportCategoryResult,
+  BrowserPasswordsImportCategoryResult
 } from '#shared/browser/import/browser-data-import-types'
 import type { BrowserCookieImportSummary } from '#shared/browser/workspaces/browser-workspace-types'
-import type { BrowserImportSourceOption } from '@/lib/browser/cookies/browser-data-import-model'
+import {
+  NO_CATEGORIES,
+  type BrowserImportSourceOption
+} from '@/lib/browser/cookies/browser-data-import-model'
 
 export class ImportSourceExpiredError extends Error {}
 
@@ -110,8 +114,42 @@ function summarizeCookieWarning(summary: BrowserCookieImportSummary): string | u
   return parts.length > 0 ? parts.join(' ') : undefined
 }
 
-/** Runs selected import categories; paired remote runtime hosts route cookies through the store. */
-export async function runBrowserDataImport(args: {
+/** Advice such as "Grant Full Disk Access" is for the machine whose browser was read. */
+function errorOnHost(host: string | null, error: string): string {
+  return translate('browser.import.errorOnHost', 'On {{host}}: {{error}}', { host, error })
+}
+
+/** For a server's tabs drawn here: into this desktop's own vault, from its browser or the server's. */
+async function importPasswordsForServerTabs(
+  { profileId, option, runId, serverLabel }: RunBrowserDataImportArgs,
+  environmentId: string
+): Promise<BrowserPasswordsImportCategoryResult> {
+  const response = await window.api.browser.sessionImportDataFromBrowser({
+    profileId,
+    browserFamily: option.browserFamily,
+    browserProfile: option.profileDirectory,
+    categories: { ...NO_CATEGORIES, passwords: true },
+    runId,
+    ...(option.machine === 'remote' ? { environmentId } : {})
+  })
+  const passwords = response.ok ? response.categories.passwords : undefined
+  if (!passwords) {
+    return {
+      status: 'error',
+      imported: 0,
+      duplicates: 0,
+      conflicts: 0,
+      invalid: 0,
+      undecryptable: 0,
+      ...(response.ok ? {} : { error: browserCookieImportFailureText(response) })
+    }
+  }
+  return passwords.onServer && passwords.error
+    ? { ...passwords, error: errorOnHost(serverLabel, passwords.error) }
+    : passwords
+}
+
+type RunBrowserDataImportArgs = {
   profileId: string
   option: BrowserImportSourceOption
   categoriesToRun: BrowserDataImportSelection
@@ -119,17 +157,27 @@ export async function runBrowserDataImport(args: {
   existingHistoryMergedCount: number | null
   pageRoute?: BrowserPageCookieImportRoute
   sshTargetId?: string
-  cookiesOnlyRemote: boolean
+  /** The paired server whose tabs the import is for, and its name; null for this desktop's own. */
+  environmentId: string | null
+  serverLabel: string | null
   runId: string
   extensionIds?: string[]
   sourceStep?: BrowserDataImportRequest['sourceStep']
   /** Registrable domains to import cookies for; undefined imports every site. */
   sites?: readonly string[]
-}): Promise<RunBrowserDataImportResult> {
+}
+
+/** Runs selected import categories; paired remote runtime hosts route cookies through the store. */
+export async function runBrowserDataImport(
+  args: RunBrowserDataImportArgs
+): Promise<RunBrowserDataImportResult> {
   const merged: ImportResults = args.existingResults ? { ...args.existingResults } : {}
   let nextHistoryMerged = args.existingHistoryMergedCount
 
-  if (args.cookiesOnlyRemote) {
+  if (args.environmentId) {
+    if (args.categoriesToRun.passwords) {
+      merged.passwords = await importPasswordsForServerTabs(args, args.environmentId)
+    }
     if (!args.categoriesToRun.cookies) {
       return { results: merged, historyMergedCount: nextHistoryMerged }
     }
@@ -160,13 +208,9 @@ export async function runBrowserDataImport(args: {
         status: 'error',
         importedCookies: 0,
         skippedCookies: 0,
-        // Advice such as "Grant Full Disk Access" is for the machine whose browser was read.
         error:
           cookieRes.onServer || cookieRes.executionMachine === 'remote'
-            ? translate('browser.import.errorOnHost', 'On {{host}}: {{error}}', {
-                host: cookieRes.executionHostLabel,
-                error: browserCookieImportFailureText(cookieRes)
-              })
+            ? errorOnHost(cookieRes.executionHostLabel, browserCookieImportFailureText(cookieRes))
             : browserCookieImportFailureText(cookieRes)
       }
     }

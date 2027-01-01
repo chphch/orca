@@ -8,8 +8,7 @@ import {
 import {
   CHROMIUM_BROWSERS,
   browserRootPath,
-  isSafeBrowserProfileDirectory,
-  type ChromiumBrowserDef
+  isSafeBrowserProfileDirectory
 } from '../browser/cookies/sources/browser-cookie-source-profiles'
 import { getEncryptionKey } from '../browser/cookies/sources/browser-cookie-key'
 import type { EncryptionKeyResult } from '../browser/cookies/sources/chromium-encryption-key-contract'
@@ -209,7 +208,7 @@ function needsKey(logins: readonly RawLogin[]): boolean {
 
 /** Reads saved logins from a Chromium-family profile on the machine Orca's UI runs on. */
 export async function readChromiumBrowserPasswords(input: {
-  browserFamily: ChromiumBrowserDef['family']
+  browserFamily: string
   profileDirectory: string
   // The install root an import already chose, so every category reads the same install.
   rootPath?: string

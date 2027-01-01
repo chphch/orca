@@ -131,6 +131,8 @@ export type BrowserPasswordsImportCategoryResult = {
   invalid: number
   undecryptable: number
   error?: string
+  /** A paired server reports the error about its own browser. */
+  onServer?: true
   warning?: string
 }
 
@@ -174,6 +176,8 @@ export type BrowserDataImportRequest = {
   sourceStep?: 'first' | 'next' | 'last'
   extensionIds?: string[]
   sshTargetId?: string
+  /** A paired server whose own browser is read instead of this computer's; only for passwords. */
+  environmentId?: string
   /** Registrable domains to import cookies for; omitted imports every site. */
   sites?: string[]
 }

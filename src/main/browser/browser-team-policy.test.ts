@@ -46,6 +46,16 @@ describe('browser team policy controls', () => {
     expect(() => assertTeamAllowsBrowserRpc('browser.profileList', HUMAN_CALLER)).not.toThrow()
   })
 
+  it("keeps this computer's saved passwords here when browser.passwordImport is false", () => {
+    const method = 'browser.profileReadSourcePasswords'
+    activeFlags = { [ORCA_CLOUD_TEAM_SETTINGS]: true }
+    expect(() => assertTeamAllowsBrowserRpc(method, HUMAN_CALLER)).not.toThrow()
+    activeFlags[ORCA_CLOUD_TEAM_POLICY_FLAGS.browserPasswordImport] = false
+    expect(() => assertTeamAllowsBrowserRpc(method, HUMAN_CALLER)).toThrow(
+      /Password import is turned off by your team/
+    )
+  })
+
   it('blocks agent cookie RPCs and passthrough cookies commands when browser.agentCookieAccess is false', () => {
     activeFlags = {
       [ORCA_CLOUD_TEAM_SETTINGS]: true,

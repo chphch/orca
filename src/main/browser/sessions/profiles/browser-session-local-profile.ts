@@ -23,7 +23,15 @@ export function routedLocalBrowserProfileId(webSession: Session): string | null 
   if (ssh) {
     return ssh
   }
-  const serverProfileId = browserRouteSessionRegistry.getBrowserProfileIdForSession(webSession)
+  return localBrowserProfileIdForServerProfile(
+    browserRouteSessionRegistry.getBrowserProfileIdForSession(webSession)
+  )
+}
+
+/** The local profile whose saved logins fill a server profile's This-device pages. */
+export function localBrowserProfileIdForServerProfile(
+  serverProfileId: string | null
+): string | null {
   return serverProfileId === DEFAULT_BROWSER_PROFILE_ID &&
     browserSessionRegistry.getProfile(DEFAULT_BROWSER_PROFILE_ID)
     ? DEFAULT_BROWSER_PROFILE_ID

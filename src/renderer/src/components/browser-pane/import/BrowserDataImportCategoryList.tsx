@@ -40,18 +40,18 @@ export function categoryDescription(
   host?: string | null,
   complete = false,
   /** They are copied from that host's own browser to this device. */
-  cookiesFromHost = false
+  copiedFromHost = false
 ): string | undefined {
   if (file) {
     return t('browser.import.files.from', 'From {{file}}', { file: file.name })
   }
+  if (host && copiedFromHost && (category === 'cookies' || category === 'passwords')) {
+    return t('browser.import.cookiesFromHost', 'Copies logins from {{host}} to this device', {
+      host
+    })
+  }
   switch (category) {
     case 'cookies':
-      if (host && cookiesFromHost) {
-        return t('browser.import.cookiesFromHost', 'Copies logins from {{host}} to this device', {
-          host
-        })
-      }
       return host
         ? t('browser.import.cookiesHost', 'Imports into {{host}}', { host })
         : t('browser.import.cookieDescription', 'Site sign-ins and preferences')
@@ -106,7 +106,7 @@ type Props = {
   sources: BrowserImportSources
   selection: BrowserDataImportSelection
   available: BrowserDataImportSelection
-  cookiesFromHost: boolean
+  copiedFromHost: boolean
   preview: BrowserImportPreview
   files: BrowserImportRun['files']
   siteScope: BrowserCookieImportSiteScopeState
@@ -121,7 +121,7 @@ export function BrowserDataImportCategoryList({
   sources,
   selection,
   available,
-  cookiesFromHost,
+  copiedFromHost,
   preview,
   files,
   siteScope,
@@ -168,7 +168,7 @@ export function BrowserDataImportCategoryList({
           file,
           sources.remoteHostLabel,
           false,
-          cookiesFromHost
+          copiedFromHost
         )
         const count = countLabel(category, preview, t, file)
         return (

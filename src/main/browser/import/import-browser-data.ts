@@ -70,6 +70,14 @@ function isInvalidFolderRequest(request: BrowserDataImportRequest): boolean {
   )
 }
 
+/** A paired server's browser is read for its passwords; its cookies have their own import. */
+function isInvalidServerRequest({ environmentId, categories }: BrowserDataImportRequest): boolean {
+  return (
+    environmentId !== undefined &&
+    (categories.cookies || categories.history || categories.extensions)
+  )
+}
+
 async function importFolderData(
   request: BrowserDataImportRequest,
   extensionOptions: ExtensionsImportOptions
@@ -165,6 +173,9 @@ export async function importBrowserDataFromBrowser(
   if (isInvalidFolderRequest(request)) {
     return { ok: false, reason: 'Invalid browser folder import.' }
   }
+  if (isInvalidServerRequest(request)) {
+    return { ok: false, reason: 'Invalid browser import request.' }
+  }
 
   const categories: BrowserDataImportCategoryResults = {}
   const passwordsBlocked = passwords && isTeamBrowserPasswordImportBlocked()
@@ -206,6 +217,11 @@ export async function importBrowserDataFromBrowser(
     }
     if (request.browserFamily === 'folder') {
       return await importFolderData(request, extensionOptions)
+    }
+    const { environmentId } = request
+    if (environmentId !== undefined) {
+      const { importPairedServerPasswords } = await import('./paired-server-passwords')
+      return await importPairedServerPasswords({ ...request, environmentId }, deps.signal)
     }
 
     let browser = await resolveImportBrowser(request, deps.run, runCookies)
